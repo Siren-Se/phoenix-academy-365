@@ -13,3 +13,5 @@ for(const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)){
 for(const p of ['manifest.webmanifest','sw.js'])files[p]=read(p);
 const result=runChecks(files,console.log);
 console.log(JSON.stringify(result));
+
+require('./pwa.cjs').checkWorker(files).catch(e=>{console.error(e);process.exitCode=1});
