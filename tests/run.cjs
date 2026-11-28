@@ -10,5 +10,6 @@ for(const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)){
  if(!/^[a-zA-Z0-9._/-]+$/.test(p)||p.startsWith('/')||p.split('/').includes('..'))throw Error('Unsupported local script: '+p);
  files[p]=read(p);
 }
+for(const p of ['manifest.webmanifest','sw.js'])files[p]=read(p);
 const result=runChecks(files,console.log);
 console.log(JSON.stringify(result));
