@@ -1,0 +1,10 @@
+/* Install instructions, status and public offline cache. */
+(function(){
+ const $=id=>document.getElementById(id),standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ const offline=()=>window.PhoenixOfflineSnapshot===true||navigator.onLine===false;let prompt=null,reg=null;
+ function paint(){const installed=standalone();$('pwaInstall').hidden=installed||!prompt;$('pwaInstructions').hidden=installed;$('pwaInstalled').hidden=!installed;$('offlineNotice').hidden=!offline();$('pwaOnline').hidden=!window.PhoenixOfflineSnapshot||navigator.onLine===false;$('pwaStatus').textContent=window.PhoenixOfflineSnapshot?'Відкрито збережену публічну версію.':navigator.onLine===false?'Немає з’єднання.':reg?.active?'Публічний офлайн-кеш підготовлено браузером.':'Для офлайн-доступу потрібне перше відкриття з інтернетом.';if(reg?.waiting)$('pwaStatus').textContent+=' Є оновлення: закрий усі вкладки академії та відкрий знову.'}
+ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;paint()});window.addEventListener('appinstalled',()=>{prompt=null;paint()});
+ $('pwaInstall').onclick=async()=>{if(!prompt)return;const p=prompt;prompt=null;paint();try{await p.prompt();await p.userChoice}catch{}paint()};
+ $('pwaOnline').onclick=()=>location.reload();window.addEventListener('online',paint);window.addEventListener('offline',paint);paint();
+ if(!window.PhoenixOfflineSnapshot&&'serviceWorker'in navigator&&window.isSecureContext){const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error')&&!q.has('error_description')&&!/(?:^#|&)access_token=|(?:^#|&)error=/.test(location.hash)){navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(r=>{reg=r;paint();r.addEventListener('updatefound',()=>{r.installing?.addEventListener('statechange',paint)});navigator.serviceWorker.ready.then(()=>paint())}).catch(()=>{$('pwaStatus').textContent='Офлайн-кеш недоступний у цьому браузері.'})}}
+})();
