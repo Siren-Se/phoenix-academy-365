@@ -31,5 +31,6 @@ function show(root,id,ctx,requested){
  else{const d=ctx.state(id),pending=ctx.pending?.(id);body.append(element('h2','',pending?'Перевіряємо відповіді…':d.lastScore==null?'Іспит ще не складено':d.lastScore+' / 10'),paragraph(pending?'XP та зарахування оновляться після підтвердження сервера. Статус синхронізації доступний у профілі.':d.lastScore==null?'Перейди до іспиту.':d.lastScore>=7?'Заняття зараховано!':'Для зарахування потрібно 7/10.'));const list=element('ul');m.takeaways.forEach(t=>list.append(element('li','',t)));body.append(list);if(!pending)body.append(action('Повторити іспит',()=>{sessions.set(id,{stage:7,qi:0,score:0,answers:[],answered:false,finished:false});ctx.go(id,7)}));note('learningNote','Головне відкриття')}
  const footer=element('div','row');if(stage>1)footer.append(action('← '+steps[stage-2],()=>ctx.go(id,stage-1)));if(stage<7)footer.append(action(steps[stage]+' →',()=>ctx.go(id,stage+1),'primary'));if(stage===8)footer.append(action('До профілю →',ctx.profile,'primary'));content.append(footer);return true;
 }
-window.PhoenixLessons={register,get,published,show,clear};
+function refresh(root,id,ctx){const runtime=sessions.get(id);if(runtime&&(runtime.stage===7||runtime.stage===8))show(root,id,ctx,runtime.stage)}
+window.PhoenixLessons={register,get,published,show,clear,refresh};
 })();
