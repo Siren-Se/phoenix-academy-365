@@ -1,0 +1,5 @@
+# Release 100 · Astronomy 1.1 editorial audit
+
+Clarify exact AU/parsec definitions, parallax geometry and uncertainty, observable horizon and luminosity-distance caveats. Match ESA/Hubble screen previews to their own source pages and unaltered credit lines, identify CC BY 4.0, and use the accessible English ESA overview. Numerical guardrails reject nonrepresentable parallax and flux results; equal flux is labelled explicitly. Add tests for light-travel constants, all 21 parallax slider settings and 19 flux slider settings, invalid inputs, source attribution and preservation of version 1.2. All quizzes and learner version unchanged; no database changes. Image source pages checked; live image loading across devices and independent astronomer review not certified.
+
+Sources: https://www.iau.org/Iau/Iau/Publications/List-of-Resolutions.aspx ; https://doi.org/10.1051/0004-6361/201832964 ; https://esahubble.org/images/heic0406a/ ; https://esahubble.org/images/heic2310a/ ; https://esahubble.org/copyright/ ; https://www.esa.int/kids/en/learn/Our_Universe/Story_of_the_Universe/The_Universe ; https://science.nasa.gov/asset/webb/hubble-webb-mirror-comparison/ .
