@@ -1,0 +1,3 @@
+# Release 74 · Flat author-course navigation
+
+Separate catalog, direction, course (program/about/progress tabs), module and existing lesson page. All six directions, nine course proposals and five future directions migrated from release 73 without deleting content. Registered astronomy modules retain original keys and direct lesson URL. Planned courses show plans, not available lessons. Search uses stable course keys, admin counts use registry. Course progress page is explicitly device-local; cloud controls remain in lesson. No changes to lesson material, storage keys, database, or other branches. Mock DOM navigation across all directions/courses/tabs and ten astronomy modules, syntax and DOM IDs verified. Real mobile/CI pending.
