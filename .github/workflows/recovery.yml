@@ -42,3 +42,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f recovery/ci-auth-stub.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/schema-replay.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify.sql
+      - name: Install age for synthetic archive test
+        run: sudo apt-get update -qq && sudo apt-get install -y age
+      - name: Test encrypted backup workflow with synthetic data
+        run: bash recovery/test-backup.sh
