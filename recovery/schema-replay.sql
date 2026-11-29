@@ -1,5 +1,5 @@
 -- PHOENIX Academy: structural recovery reference, 29 November 2026.
--- Derived from recorded migrations, including releases 53 and 55 Beyond progress and exams; not a full database backup.
+-- Derived from all 15 recorded migrations through release 58; not a full database backup.
 -- DO NOT RUN against the live database. Requires a fresh isolated Supabase project.
 -- No user records, owner assignment, assessment keys or credentials included.
 -- Review and test before using. Restore private data separately.

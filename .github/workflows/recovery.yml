@@ -1,0 +1,44 @@
+name: PHOENIX structural recovery rehearsal
+on:
+  push:
+    branches: [main]
+    paths: ['recovery/**', '.github/workflows/recovery.yml']
+  pull_request:
+    branches: [main]
+    paths: ['recovery/**', '.github/workflows/recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    name: Isolated schema replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: academy_rehearsal
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d academy_rehearsal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Rehearse schema recovery on synthetic database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: synthetic-ci-only
+          PGDATABASE: academy_rehearsal
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-auth-stub.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/schema-replay.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify.sql
