@@ -1,0 +1,3 @@
+# Release 88 · Local author-course storage
+
+Prevent stale whole-record overwrites between sequential writes from multiple tabs. Read the current scoped record before mutations, merge changed mark bits, guard notebook writes/clears against a stale baseline, and retain previous stored data on failed writes or clears. Explicit cloud restore still replaces the marks after confirmation. Failed local reads are not exported as a successful empty snapshot. Storage is not a transactional cross-tab database: truly simultaneous writes can still race; physical device and real network tests remain outstanding. No database changes. Add synthetic regression tests for sequential multi-tab interleaving, conflict, quota, corrupted records and isolation.

@@ -13,5 +13,6 @@ for(const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)){
 for(const p of ['manifest.webmanifest','sw.js'])files[p]=read(p);
 const result=runChecks(files,console.log);
 console.log(JSON.stringify(result));
+require('./original-storage.cjs').checkOriginalStorage(files['original-progress.js']);
 
 Promise.all([require('./pwa.cjs').checkWorker(files),require('./beyond-cloud.cjs').checkCloud(files['beyond-progress.js'])]).catch(e=>{console.error(e);process.exitCode=1});
