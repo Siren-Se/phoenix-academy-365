@@ -1,5 +1,5 @@
 -- PHOENIX Academy: structural recovery reference, 29 November 2026.
--- Derived from all 15 recorded migrations through release 58; not a full database backup.
+-- Derived from all 16 recorded migrations through release 60; not a full database backup.
 -- DO NOT RUN against the live database. Requires a fresh isolated Supabase project.
 -- No user records, owner assignment, assessment keys or credentials included.
 -- Review and test before using. Restore private data separately.
@@ -622,4 +622,19 @@ begin
 end $$;
 revoke all on function public.academy_save_note_checked(smallint,text,text,text),public.academy_save_course_checked(text,text,boolean,text,boolean,text) from public,anon,authenticated;
 grant execute on function public.academy_save_note_checked(smallint,text,text,text),public.academy_save_course_checked(text,text,boolean,text,boolean,text) to authenticated;
+commit;
+
+-- Release 60: variable self-reported practice totals
+begin;
+alter table public.academy_beyond_events add column score_total smallint;
+alter table public.academy_beyond_events drop constraint beyond_event_shape;
+alter table public.academy_beyond_events add constraint beyond_event_shape check (
+ (kind in ('translation','outline','science','lab') and marked is not null and last_score is null and best_score is null and attempts is null and score_total is null and (not legacy or marked=true))
+ or (kind in ('basic','advanced') and marked is null and last_score is not null and best_score is not null and attempts is not null and last_score>=0 and best_score>=last_score
+ and coalesce(score_total,case when kind='basic' then 10 else 5 end) between 1 and 100
+ and best_score<=coalesce(score_total,case when kind='basic' then 10 else 5 end)
+ and attempts between 1 and 100000 and (legacy or (attempts=1 and best_score=last_score)))
+);
+grant insert(score_total) on public.academy_beyond_events to authenticated;
+comment on column public.academy_beyond_events.score_total is 'Maximum points for a self-reported practice format. NULL preserves legacy basic 10 and advanced 5. Not a verified exam grade.';
 commit;

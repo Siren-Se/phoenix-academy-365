@@ -35,3 +35,12 @@ begin
 end $check$;
 rollback;
 select 'PASS: replay, RLS, closed exams, synthetic notes, owner guard, export' as result;
+
+-- Variable practice totals, old rows remain interpretable.
+begin;
+insert into auth.users(id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+insert into public.academy_beyond_events(user_id,event_id,course_key,unit_key,kind,last_score,best_score,attempts,score_total) values(auth.uid(),gen_random_uuid(),'synthetic','unit','basic',12,12,1,12);
+do $$ begin begin insert into public.academy_beyond_events(user_id,event_id,course_key,unit_key,kind,last_score,best_score,attempts,score_total) values(auth.uid(),gen_random_uuid(),'synthetic','unit','basic',13,13,1,12);raise exception 'Invalid score accepted';exception when check_violation then null;end;end $$;
+rollback;
