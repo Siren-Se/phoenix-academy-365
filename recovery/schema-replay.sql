@@ -699,3 +699,75 @@ create function public.academy_owner_dashboard_v3() returns jsonb language sql s
 revoke all on function academy_private.dashboard_beyond(),public.academy_owner_dashboard_v3() from public,anon,authenticated;
 grant execute on function academy_private.dashboard_beyond(),public.academy_owner_dashboard_v3() to authenticated;
 commit;
+
+-- Recovery checkpoint after frontend 87. Schema only; published keys are public catalog metadata.
+begin;
+create index if not exists beyond_exam_config_fk_idx on public.academy_beyond_exam_attempts(course_key,exam_key,version);
+create table academy_private.original_units (
+ lesson_key text not null check(lesson_key ~ '^[a-z0-9-]{1,80}/[a-z0-9-]{1,80}/[a-z0-9-]{1,80}$'),
+ version text not null check(version ~ '^[a-zA-Z0-9.-]{1,30}$'),
+ primary key(lesson_key,version)
+);
+create table academy_private.original_progress (
+ user_id uuid not null references auth.users(id) on delete cascade,
+ lesson_key text not null,
+ version text not null,
+ stage smallint not null check(stage between 0 and 7),
+ marks smallint not null check(marks between 0 and 255),
+ revision integer not null check(revision>0),
+ updated_at timestamptz not null default now(),
+ primary key(user_id,lesson_key,version),
+ foreign key(lesson_key,version) references academy_private.original_units(lesson_key,version)
+);
+create index original_progress_unit_idx on academy_private.original_progress(lesson_key,version);
+alter table academy_private.original_units enable row level security;
+alter table academy_private.original_progress enable row level security;
+revoke all on academy_private.original_units,academy_private.original_progress from public,anon,authenticated;
+insert into academy_private.original_units(lesson_key,version) values
+ ('cosmos/birth/scale','1.2'),('yoga/history/intro','1.0'),('military-basics/classification/intro','1.0');
+CREATE OR REPLACE FUNCTION academy_private.original_list()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare u uuid:=academy_private.require_learning_session(); result jsonb;
+begin
+ select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by t.lesson_key,t.version),'[]'::jsonb) into result from academy_private.original_progress t where t.user_id=u;
+ return result;
+end $function$;
+CREATE OR REPLACE FUNCTION academy_private.original_save(p_key text, p_version text, p_stage integer, p_marks integer, p_expected integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare u uuid:=academy_private.require_learning_session(); row_value academy_private.original_progress%rowtype; changed boolean:=false;
+begin
+ if p_key is null or p_version is null or p_stage is null or p_marks is null or p_expected is null or p_stage not between 0 and 7 or p_marks not between 0 and 255 or p_expected<0 or p_expected>=2147483647 or not exists(select 1 from academy_private.original_units t where t.lesson_key=p_key and t.version=p_version) then raise exception 'Invalid published lesson or progress' using errcode='22023'; end if;
+ if p_expected=0 then
+  insert into academy_private.original_progress(user_id,lesson_key,version,stage,marks,revision) values(u,p_key,p_version,p_stage,p_marks,1)
+  on conflict(user_id,lesson_key,version) do nothing returning * into row_value;
+  changed:=found;
+ else
+  update academy_private.original_progress t set stage=p_stage,marks=p_marks,revision=t.revision+1,updated_at=now()
+   where t.user_id=u and t.lesson_key=p_key and t.version=p_version and t.revision=p_expected returning * into row_value;
+  changed:=found;
+ end if;
+ if not changed then select * into row_value from academy_private.original_progress t where t.user_id=u and t.lesson_key=p_key and t.version=p_version; end if;
+ return jsonb_build_object('status',case when changed then 'saved' else 'conflict' end,'record',case when row_value.user_id is null then null else to_jsonb(row_value)-'user_id' end);
+end $function$;
+CREATE OR REPLACE FUNCTION public.academy_original_list()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$select academy_private.original_list()$function$;
+CREATE OR REPLACE FUNCTION public.academy_original_save(p_key text, p_version text, p_stage integer, p_marks integer, p_expected integer)
+ RETURNS jsonb
+ LANGUAGE sql
+ SET search_path TO ''
+AS $function$select academy_private.original_save(p_key,p_version,p_stage,p_marks,p_expected)$function$;
+revoke all on function academy_private.original_list(),academy_private.original_save(text,text,integer,integer,integer),public.academy_original_list(),public.academy_original_save(text,text,integer,integer,integer) from public,anon,authenticated;
+grant execute on function academy_private.original_list(),academy_private.original_save(text,text,integer,integer,integer),public.academy_original_list(),public.academy_original_save(text,text,integer,integer,integer) to authenticated;
+commit;

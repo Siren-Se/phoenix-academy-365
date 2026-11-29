@@ -3,7 +3,7 @@ do $check$
 declare n int;
 begin
  select count(*) into n from pg_class c join pg_namespace s on s.oid=c.relnamespace where c.relkind='r' and (s.nspname='academy_private' or s.nspname='public' and c.relname like 'academy_%') and c.relrowsecurity;
- if n<>14 then raise exception 'Expected 14 RLS tables, found %',n;end if;
+ if n<>16 then raise exception 'Expected 16 RLS tables, found %',n;end if;
  if exists(select 1 from academy_private.owners) or exists(select 1 from academy_private.exam_keys) or exists(select 1 from auth.users) then raise exception 'Structural replay contains private seed data';end if;
  if exists(select 1 from academy_private.beyond_exam_configs where enabled or jsonb_array_length(questions)>0) then raise exception 'Exam bank exposed or activated';end if;
  if (select count(*) from academy_private.beyond_exam_configs)<>2 then raise exception 'Missing exam metadata';end if;
@@ -58,3 +58,44 @@ select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","session_id":"22222222-2222-4222-8222-222222222222","role":"authenticated"}',true);
 do $$ begin if public.academy_owner_dashboard_v3() is not null then raise exception 'Nonowner aggregate';end if;end $$;
 rollback;
+
+-- Current author-course recovery, optimistic concurrency, session checks and deletion.
+do $$ begin
+ if (select count(*) from academy_private.original_units)<>3 or exists(select 1 from academy_private.original_progress) then raise exception 'Original recovery registry or empty progress incorrect';end if;
+ if has_table_privilege('authenticated','academy_private.original_progress','SELECT,INSERT,UPDATE,DELETE') or has_table_privilege('anon','academy_private.original_units','SELECT') or has_function_privilege('anon','public.academy_original_list()','EXECUTE') or has_function_privilege('anon','public.academy_original_save(text,text,integer,integer,integer)','EXECUTE') then raise exception 'Original progress permissions unsafe';end if;
+end $$;
+begin;
+insert into auth.users(id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+insert into auth.sessions(id,user_id) values('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('22222222-2222-4222-8222-222222222222','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+insert into academy_private.owners(user_id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","session_id":"11111111-1111-4111-8111-111111111111","role":"authenticated"}',true);
+do $$ declare r jsonb;begin
+ r:=public.academy_original_save('cosmos/birth/scale','1.2',2,7,0);
+ if r->>'status' is distinct from 'saved' or r#>>'{record,revision}' is distinct from '1' then raise exception 'Original initial save';end if;
+ r:=public.academy_original_save('cosmos/birth/scale','1.2',3,15,1);
+ if r->>'status' is distinct from 'saved' or r#>>'{record,revision}' is distinct from '2' then raise exception 'Original revision save';end if;
+ r:=public.academy_original_save('cosmos/birth/scale','1.2',0,0,1);
+ if r->>'status' is distinct from 'conflict' or r#>>'{record,marks}' is distinct from '15' then raise exception 'Stale write erased progress';end if;
+ if jsonb_array_length(public.academy_original_list())<>1 or public.academy_original_list()->0 ? 'user_id' then raise exception 'Original list incorrect';end if;
+ begin perform public.academy_original_save('cosmos/birth/scale','invalid',0,0,0);raise exception 'Unpublished version accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.academy_original_save('cosmos/birth/scale','1.2',8,256,2);raise exception 'Invalid marks accepted';exception when invalid_parameter_value then null;end;
+ if public.academy_delete_my_account('ВИДАЛИТИ') is distinct from 'owner_protected' then raise exception 'Owner deletion not blocked';end if;
+end $$;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","session_id":"22222222-2222-4222-8222-222222222222","role":"authenticated"}',true);
+do $$ declare r jsonb;begin
+ if public.academy_original_list() is distinct from '[]'::jsonb then raise exception 'Cross-account progress read';end if;
+ r:=public.academy_original_save('cosmos/birth/scale','1.2',1,1,0);
+ if r->>'status' is distinct from 'saved' then raise exception 'Second account save failed';end if;
+ if public.academy_delete_my_account('wrong') is distinct from 'confirmation_required' then raise exception 'Deletion confirmation missing';end if;
+ if public.academy_delete_my_account('ВИДАЛИТИ') is distinct from 'deleted' then raise exception 'Synthetic account deletion failed';end if;
+ begin perform public.academy_original_list();raise exception 'Deleted session remained active';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+do $$ begin
+ if exists(select 1 from auth.users where id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') or exists(select 1 from academy_private.original_progress where user_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') or (select marks from academy_private.original_progress where user_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') is distinct from 15 then raise exception 'Deletion cascade or account isolation failed';end if;
+end $$;
+rollback;
+select 'PASS: original course recovery, revision conflict, session, isolation and synthetic deletion' as result;

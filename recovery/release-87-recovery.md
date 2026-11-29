@@ -1,0 +1,3 @@
+# Recovery checkpoint · after release 87
+
+The previous structural replay stopped at 14 application tables. Add the two private author-course tables, four corresponding RPCs, three public published-unit/version identifiers, and the exam foreign-key index. No account rows, actual scores, private keys or secrets are included. Expand isolated PostgreSQL CI to 16 RLS tables and exercise initial save, revision update, stale conflict, invalid bounds, unpublished version, account isolation, owner protection, confirmation, synthetic deletion and cascade. Production database and frontend remain unchanged. The actual encrypted database dump and physical-device Telegram tests remain separate gates.
