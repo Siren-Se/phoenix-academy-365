@@ -582,3 +582,44 @@ create function public.academy_beyond_exam_status() returns jsonb language sql s
 revoke all on function academy_private.beyond_exam_status(),public.academy_beyond_exam_status() from public,anon,authenticated;
 grant execute on function academy_private.beyond_exam_status(),public.academy_beyond_exam_status() to authenticated;
 commit;
+
+-- Release 58: checked personal note and course record saves
+begin;
+-- Compare-and-swap for personal notes, without bypassing existing RLS.
+-- Missing baseline (legacy queued operation) never silently overwrites data.
+create function public.academy_save_note_checked(p_lesson smallint,p_field text,p_value text,p_base text) returns jsonb language plpgsql security invoker set search_path='' as $$
+declare u uuid:=auth.uid(); r public.academy_notes%rowtype; current_value text;
+begin
+ if u is null then raise exception 'Authentication required' using errcode='42501';end if;
+ if p_lesson is null or p_lesson not between 1 and 365 or p_field is null or p_field not in ('reflection','learning_note') or p_value is null or length(p_value)>20000 then raise exception 'Invalid note' using errcode='22023';end if;
+ perform pg_advisory_xact_lock(hashtextextended(u::text||'/note/'||p_lesson,0));
+ select * into r from public.academy_notes where user_id=u and lesson_id=p_lesson for update;
+ current_value:=coalesce(case when p_field='reflection' then r.reflection else r.learning_note end,'');
+ if current_value=p_value then return jsonb_build_object('status','saved');end if;
+ if p_base is distinct from current_value then return jsonb_build_object('status','conflict','server',current_value);end if;
+ insert into public.academy_notes(user_id,lesson_id,reflection,learning_note,updated_at) values(u,p_lesson,case when p_field='reflection' then p_value else '' end,case when p_field='learning_note' then p_value else '' end,now())
+ on conflict(user_id,lesson_id) do update set reflection=case when p_field='reflection' then excluded.reflection else academy_notes.reflection end,learning_note=case when p_field='learning_note' then excluded.learning_note else academy_notes.learning_note end,updated_at=now()
+ where (case when p_field='reflection' then academy_notes.reflection else academy_notes.learning_note end)=p_base;
+ if not found then select case when p_field='reflection' then reflection else learning_note end into current_value from public.academy_notes where user_id=u and lesson_id=p_lesson;return jsonb_build_object('status','conflict','server',coalesce(current_value,''));end if;
+ return jsonb_build_object('status','saved');
+end $$;
+create function public.academy_save_course_checked(p_course text,p_unit text,p_source boolean,p_note text,p_base_source boolean,p_base_note text) returns jsonb language plpgsql security invoker set search_path='' as $$
+declare u uuid:=auth.uid(); r public.academy_course_study%rowtype; s boolean; n text; change_source boolean;change_note boolean;
+begin
+ if u is null then raise exception 'Authentication required' using errcode='42501';end if;
+ if p_course is null or p_unit is null or p_course !~ '^[a-z0-9][a-z0-9-]{0,119}$' or p_unit !~ '^[a-z0-9][a-z0-9-]{0,119}$' or p_source is null or p_note is null or length(p_note)>20000 then raise exception 'Invalid course record' using errcode='22023';end if;
+ perform pg_advisory_xact_lock(hashtextextended(u::text||'/course/'||p_course||'/'||p_unit,0));
+ select * into r from public.academy_course_study where user_id=u and course_key=p_course and unit_key=p_unit for update;
+ s:=coalesce(r.source_read,false);n:=coalesce(r.note,'');
+ change_source:=p_base_source is distinct from p_source;change_note:=p_base_note is distinct from p_note;
+ if (change_source and s is distinct from p_source and s is distinct from p_base_source) or (change_note and n is distinct from p_note and n is distinct from p_base_note) then return jsonb_build_object('status','conflict','server',jsonb_build_object('source_read',s,'note',n));end if;
+ if not change_source and not change_note then return jsonb_build_object('status','saved','record',jsonb_build_object('source_read',s,'note',n));end if;
+ insert into public.academy_course_study(user_id,course_key,unit_key,source_read,note,updated_at) values(u,p_course,p_unit,case when change_source then p_source else s end,case when change_note then p_note else n end,now())
+ on conflict(user_id,course_key,unit_key) do update set source_read=case when change_source then excluded.source_read else academy_course_study.source_read end,note=case when change_note then excluded.note else academy_course_study.note end,updated_at=now()
+ where (not change_source or academy_course_study.source_read in (p_source,p_base_source)) and (not change_note or academy_course_study.note in (p_note,p_base_note)) returning * into r;
+ if not found then select * into r from public.academy_course_study where user_id=u and course_key=p_course and unit_key=p_unit;return jsonb_build_object('status','conflict','server',jsonb_build_object('source_read',coalesce(r.source_read,false),'note',coalesce(r.note,'')));end if;
+ return jsonb_build_object('status','saved','record',jsonb_build_object('source_read',r.source_read,'note',r.note));
+end $$;
+revoke all on function public.academy_save_note_checked(smallint,text,text,text),public.academy_save_course_checked(text,text,boolean,text,boolean,text) from public,anon,authenticated;
+grant execute on function public.academy_save_note_checked(smallint,text,text,text),public.academy_save_course_checked(text,text,boolean,text,boolean,text) to authenticated;
+commit;
