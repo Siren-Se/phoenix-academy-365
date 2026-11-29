@@ -1,5 +1,5 @@
 /* Public, versioned snapshot only. No API, login, user data, external resource caching. */
-const VERSION='76',PREFIX='phoenix-public-',CACHE=PREFIX+VERSION;
+const VERSION='77',PREFIX='phoenix-public-',CACHE=PREFIX+VERSION;
 const ROOT=new URL(self.registration.scope),INDEX=new URL('index.html',ROOT).href;
 const STATIC=['manifest.webmanifest','icons/phoenix-180.png','icons/phoenix-192.png','icons/phoenix-512.png'];
 function localScript(src){return /^[a-z0-9][a-z0-9-]*\.js(?:\?v=[0-9.]+)?$/i.test(src)}
