@@ -1,5 +1,5 @@
 -- PHOENIX Academy: structural recovery reference, 29 November 2026.
--- Derived from the 10 recorded migrations; not a full database backup.
+-- Derived from recorded migrations, including release 53 Beyond progress; not a full database backup.
 -- DO NOT RUN against the live database. Requires a fresh isolated Supabase project.
 -- No user records, owner assignment, assessment keys or credentials included.
 -- Review and test before using. Restore private data separately.
@@ -411,3 +411,45 @@ select jsonb_build_object('exported_at',now(),
 'course_study',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by course_key,unit_key),'[]'::jsonb) from public.academy_course_study t where user_id=auth.uid()),
 'reports',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by created_at),'[]'::jsonb) from public.academy_reports t where user_id=auth.uid()))
 $$;
+
+-- Release 53: academy_beyond_progress_events
+begin;
+create table public.academy_beyond_events (
+ user_id uuid not null references auth.users(id) on delete cascade,
+ event_id uuid not null,
+ seq bigint generated always as identity,
+ course_key text not null check(course_key ~ '^[a-z0-9][a-z0-9-]{0,119}$'),
+ unit_key text not null check(unit_key ~ '^[a-z0-9][a-z0-9-]{0,119}$'),
+ kind text not null check(kind in ('translation','outline','science','lab','basic','advanced')),
+ marked boolean,
+ last_score smallint,
+ best_score smallint,
+ attempts integer,
+ legacy boolean not null default false,
+ primary key(user_id,event_id),
+ constraint beyond_event_shape check (
+ (kind in ('translation','outline','science','lab') and marked is not null and last_score is null and best_score is null and attempts is null and (not legacy or marked=true))
+ or
+ (kind in ('basic','advanced') and marked is null and last_score is not null and best_score is not null and attempts is not null and last_score>=0 and best_score>=last_score and best_score<=case when kind='basic' then 10 else 5 end and attempts between 1 and 100000 and (legacy or (attempts=1 and best_score=last_score)))
+ )
+);
+create index academy_beyond_events_user_seq on public.academy_beyond_events(user_id,seq);
+alter table public.academy_beyond_events enable row level security;
+revoke all on public.academy_beyond_events from public, anon, authenticated;
+grant select on public.academy_beyond_events to authenticated;
+grant insert(user_id,event_id,course_key,unit_key,kind,marked,last_score,best_score,attempts,legacy) on public.academy_beyond_events to authenticated;
+create policy beyond_events_own_select on public.academy_beyond_events for select to authenticated using ((select auth.uid())=user_id);
+create policy beyond_events_own_insert on public.academy_beyond_events for insert to authenticated with check ((select auth.uid())=user_id);
+create or replace function public.academy_export_my_learning() returns jsonb language sql stable set search_path to '' as $function$
+select jsonb_build_object('exported_at',now(),
+'profiles',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id'),'[]'::jsonb) from public.academy_profiles t where user_id=auth.uid()),
+'progress',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by lesson_id),'[]'::jsonb) from public.academy_progress t where user_id=auth.uid()),
+'favorites',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by lesson_id),'[]'::jsonb) from public.academy_favorites t where user_id=auth.uid()),
+'notes',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by lesson_id),'[]'::jsonb) from public.academy_notes t where user_id=auth.uid()),
+'attempts',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by attempted_at),'[]'::jsonb) from public.academy_attempts t where user_id=auth.uid()),
+'suggestions',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by created_at),'[]'::jsonb) from public.academy_suggestions t where user_id=auth.uid()),
+'course_study',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by course_key,unit_key),'[]'::jsonb) from public.academy_course_study t where user_id=auth.uid()),
+'beyond_events',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by seq),'[]'::jsonb) from public.academy_beyond_events t where user_id=auth.uid()),
+'reports',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by created_at),'[]'::jsonb) from public.academy_reports t where user_id=auth.uid()))
+$function$;
+commit;
