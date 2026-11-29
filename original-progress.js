@@ -1,0 +1,14 @@
+/* Author-course study marks and typography: device-local, per authenticated subject or guest. No scores or drafts. */
+(function(){
+const prefix='phoenix-originals-v1:',validScope=s=>s==='guest'||typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s),keyOk=k=>typeof k==='string'&&/^[a-z0-9-]{1,80}\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80}$/.test(k),versionOk=v=>typeof v==='string'&&/^[a-z0-9.-]{1,30}$/i.test(v);
+const defaults=()=>({size:18,spacing:1.65}),blank=()=>({marks:{},prefs:defaults()});let scope=null,state=blank(),epoch=0,available=true;
+function clean(raw){const out=blank();if(!raw||typeof raw!=='object')return out;for(const [k,v] of Object.entries(raw.marks||{})){if(!keyOk(k)||!v||!versionOk(v.version))continue;out.marks[k]={version:v.version,stage:Number.isInteger(v.stage)&&v.stage>=0&&v.stage<8?v.stage:0,done:[...new Set(Array.isArray(v.done)?v.done.filter(n=>Number.isInteger(n)&&n>=0&&n<8):[])].sort((a,b)=>a-b)}}if([16,18,20,22,24].includes(raw.prefs?.size))out.prefs.size=raw.prefs.size;if([1.4,1.65,1.9].includes(raw.prefs?.spacing))out.prefs.spacing=raw.prefs.spacing;return out}
+function select(s){scope=validScope(s)?s:null;epoch++;state=blank();available=true;if(scope)try{state=clean(JSON.parse(localStorage.getItem(prefix+scope)||'{}'))}catch{available=false}}
+function persist(){if(!scope)return false;try{localStorage.setItem(prefix+scope,JSON.stringify(state));available=true;return true}catch{available=false;return false}}
+function get(key,version){const m=state.marks[key];return m&&m.version===version?{...m,done:m.done.slice()}:{version,stage:0,done:[]}}
+function put(key,version,stage,done){if(!scope||!keyOk(key)||!versionOk(version)||!Number.isInteger(stage)||stage<0||stage>=8||!Array.isArray(done))return false;state.marks[key]={version,stage,done:[...new Set(done.filter(n=>Number.isInteger(n)&&n>=0&&n<8))].sort((a,b)=>a-b)};return persist()}
+function settings(p){if(!scope)return false;if([16,18,20,22,24].includes(p.size))state.prefs.size=p.size;if([1.4,1.65,1.9].includes(p.spacing))state.prefs.spacing=p.spacing;return persist()}
+function clear(s=scope){if(!validScope(s))return false;if(s===scope){state=blank();epoch++}try{localStorage.removeItem(prefix+s);return true}catch{return false}}
+function snapshot(s=scope){if(!validScope(s))return null;if(s===scope)return clean(state);try{return clean(JSON.parse(localStorage.getItem(prefix+s)||'{}'))}catch{return null}}
+window.PhoenixOriginalProgress={select,get,put,settings,clear,snapshot,prefs:()=>({...state.prefs}),epoch:()=>epoch,active:()=>scope!==null,available:()=>available};
+})();

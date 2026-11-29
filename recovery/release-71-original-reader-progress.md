@@ -1,0 +1,3 @@
+# Release 71 · Author course reading and local study progress
+
+Added per-scope local marks, last stage, font and line spacing, explicit mark/unmark, compact reading view, local export/clear, integration with guest clear and account deletion, and clear separation between guest/account. Only versioned block marks and settings are stored; answers, grades and drafts are not persisted. Scope changes invalidate old renderer and rebuild on resume. No Supabase changes or cross-device sync; not certified learning, no XP. The privacy notice explicitly explains local retention. Precommit mock DOM and syntax checks passed; browser tests added but not executed. Next: independently design server-synchronized progress, test real devices and backup gates.
