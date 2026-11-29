@@ -1,0 +1,5 @@
+# Release 94 · Day 003 brain editorial review
+
+Reviewed theory, anatomical atlas, three labs, MRI examples, practice and all 10 exam items. Label combined inner structures as a composite (medial temporal structures are not in a single midsagittal slice); distinguish MRI contrast from activity and explain BOLD. Clarify initial segment and inhibitory signaling; align illustrative potential-curve phase labels with resting-potential crossings. Update OpenStax 2e link and image attribution for Carter/Mysid. Wikimedia file descriptions support the four existing image rights labels; direct browser loading and clinical accuracy of original schematic geometry are not independently certified. No exam content, correct indexes, score threshold, XP, SQL or learner data changes.
+
+Sources: https://openstax.org/books/anatomy-and-physiology-2e/pages/13-2-the-central-nervous-system ; https://openstax.org/books/anatomy-and-physiology-2e/pages/12-4-the-action-potential ; https://www.ncbi.nlm.nih.gov/books/NBK11117/ ; https://pmc.ncbi.nlm.nih.gov/articles/PMC9562126/ ; https://pubmed.ncbi.nlm.nih.gov/22395207/ .
