@@ -99,3 +99,32 @@ do $$ begin
 end $$;
 rollback;
 select 'PASS: original course recovery, revision conflict, session, isolation and synthetic deletion' as result;
+
+
+-- Synthetic CI only: verify the live/frontend rank contract after recovery.
+begin;
+insert into auth.users(id) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+insert into auth.sessions(id,user_id) values
+ ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+insert into academy_private.owners(user_id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+insert into public.academy_progress(user_id,lesson_id,stage,best_score,last_score)
+select u.id,g,8,7,7 from (values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,280),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid,340),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,365)
+) u(id,n) cross join lateral generate_series(1,u.n) g;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","session_id":"11111111-1111-4111-8111-111111111111","role":"authenticated"}',true);
+do $$ declare d jsonb;begin
+ d:=public.academy_owner_dashboard_v2();
+ if d->'rank_counts' is distinct from '{"8":1,"9":1,"10":1}'::jsonb
+ or d->>'total_xp' is distinct from '9950'
+ or d->>'year_finished' is distinct from '1' then
+ raise exception 'Restored rank / XP contract mismatch';end if;
+end $$;
+rollback;
+select 'PASS: restored high ranks, XP and year completion' as result;

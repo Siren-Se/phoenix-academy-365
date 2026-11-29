@@ -266,7 +266,7 @@ begin
  from auth.users u left join public.academy_progress p on p.user_id=u.id group by u.id
  ), xp as (
  select completed, completed*10+case when completed=365 then 100 else 0 end as points from per_user
- ), thresholds(rank,minimum) as (values (1,0),(2,50),(3,150),(4,350),(5,700),(6,1200),(7,2000),(8,3500),(9,6000),(10,10000)),
+ ), thresholds(rank,minimum) as (values (1,0),(2,50),(3,150),(4,350),(5,700),(6,1200),(7,2000),(8,2800),(9,3400),(10,3750)),
  distribution as (select (select max(rank) from thresholds where minimum<=points) as rank,count(*) as learners from xp group by 1)
  select jsonb_build_object(
  'total_xp',(select coalesce(sum(points),0) from xp),
