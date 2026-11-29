@@ -1,0 +1,3 @@
+# Release 82 · Civilian military-technology literacy
+
+10 existing module titles retained, 30 proposed lesson titles, first lesson military-basics/classification/intro v1.0. Civilian overview of classification, historical context, reporting, IHL, information literacy and DSNS safety. Abstract concept atlas, fictional media-literacy examples, 25 quiz items, seven tasks, four cases, eight official sources. No operational procedures, weapon construction, tactics, performance comparisons or real-world surveillance. Targeted mock UI and syntax passed; real browser regression pending. Allowlist row required separately.
