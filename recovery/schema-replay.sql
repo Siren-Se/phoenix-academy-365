@@ -1,5 +1,5 @@
 -- PHOENIX Academy: structural recovery reference, 29 November 2026.
--- Derived from recorded migrations, including release 53 Beyond progress; not a full database backup.
+-- Derived from recorded migrations, including releases 53 and 55 Beyond progress and exams; not a full database backup.
 -- DO NOT RUN against the live database. Requires a fresh isolated Supabase project.
 -- No user records, owner assignment, assessment keys or credentials included.
 -- Review and test before using. Restore private data separately.
@@ -452,4 +452,102 @@ select jsonb_build_object('exported_at',now(),
 'beyond_events',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by seq),'[]'::jsonb) from public.academy_beyond_events t where user_id=auth.uid()),
 'reports',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by created_at),'[]'::jsonb) from public.academy_reports t where user_id=auth.uid()))
 $function$;
+commit;
+
+-- Release 55: academy_beyond_exam_engine (no live question banks)
+begin;
+-- Unpublished configurations contain no real questions or keys.
+create table academy_private.beyond_exam_configs(
+ course_key text not null, exam_key text not null, version integer not null default 1 check(version>0),
+ enabled boolean not null default false, scope text[] not null check(cardinality(scope) between 1 and 365),
+ questions jsonb not null default '[]'::jsonb check(jsonb_typeof(questions)='array' and jsonb_array_length(questions)<=100),
+ pass integer not null default 70 check(pass between 1 and 100),
+ primary key(course_key,exam_key,version), check(course_key ~ '^[a-z0-9][a-z0-9-]{0,119}$' and exam_key ~ '^[a-z0-9][a-z0-9-]{0,119}$')
+);
+create unique index beyond_exam_one_enabled on academy_private.beyond_exam_configs(course_key,exam_key) where enabled;
+create table academy_private.beyond_published_units(course_key text not null,unit_key text not null,primary key(course_key,unit_key));
+create table public.academy_beyond_exam_attempts(
+ user_id uuid not null references auth.users(id) on delete cascade, attempt_id uuid not null default gen_random_uuid(),
+ course_key text not null,exam_key text not null,version integer not null,
+ started_at timestamptz not null default now(),expires_at timestamptz not null,
+ submitted_at timestamptz, correct integer, total integer not null check(total between 1 and 100),
+ score integer generated always as (case when correct is null then null else (correct*100)/total end) stored,
+ pass_threshold integer not null check(pass_threshold between 1 and 100),
+ passed boolean generated always as (coalesce(correct*100>=pass_threshold*total,false)) stored,
+ primary key(user_id,attempt_id),
+ foreign key(course_key,exam_key,version) references academy_private.beyond_exam_configs(course_key,exam_key,version),
+ check(expires_at>started_at),check((submitted_at is null and correct is null) or (submitted_at is not null and correct between 0 and total))
+);
+create index beyond_exam_history_idx on public.academy_beyond_exam_attempts(user_id,course_key,exam_key,started_at desc);
+alter table academy_private.beyond_exam_configs enable row level security;
+alter table academy_private.beyond_published_units enable row level security;
+alter table public.academy_beyond_exam_attempts enable row level security;
+revoke all on academy_private.beyond_exam_configs,academy_private.beyond_published_units,public.academy_beyond_exam_attempts from public,anon,authenticated;
+grant select on public.academy_beyond_exam_attempts to authenticated;
+create policy beyond_exam_attempt_own_select on public.academy_beyond_exam_attempts for select to authenticated using ((select auth.uid())=user_id);
+insert into academy_private.beyond_exam_configs(course_key,exam_key,scope)
+values ('yale-psyc-110','midterm',array(select 'lecture-'||i from generate_series(1,12) i)),
+('yale-psyc-110','final',array(select 'lecture-'||i from generate_series(1,20) i));
+insert into academy_private.beyond_published_units values ('yale-psyc-110','lecture-1');
+-- All privileged entry points validate the authenticated actor and live session.
+create function academy_private.beyond_exam_actor() returns uuid language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null or not exists(select 1 from auth.sessions s where s.user_id=u and s.id::text=auth.jwt()->>'session_id' and (s.not_after is null or s.not_after>now())) then raise exception 'Authentication required' using errcode='42501'; end if;
+ return u;
+end $$;
+create function academy_private.beyond_exam_start(p_course text,p_exam text) returns jsonb language plpgsql security definer set search_path='' as $$
+declare u uuid:=academy_private.beyond_exam_actor(); c academy_private.beyond_exam_configs%rowtype; a public.academy_beyond_exam_attempts%rowtype; q jsonb; n int; last_start timestamptz;
+begin
+ if p_course is null or p_exam is null or length(p_course)>120 or length(p_exam)>120 then return jsonb_build_object('status','unavailable');end if;
+ perform pg_advisory_xact_lock(hashtextextended(u::text||'/'||p_course||'/'||p_exam,0));
+ select * into c from academy_private.beyond_exam_configs where course_key=p_course and exam_key=p_exam and enabled;
+ if not found then return jsonb_build_object('status','unavailable');end if;
+ if jsonb_array_length(c.questions)<1 or exists(select 1 from jsonb_array_elements(c.questions) x where jsonb_typeof(x) is distinct from 'object' or jsonb_typeof(x->'prompt') is distinct from 'string' or coalesce(length(x->>'prompt'),0) not between 1 and 4000 or case when jsonb_typeof(x->'options')='array' then jsonb_array_length(x->'options') not between 2 and 6 or exists(select 1 from jsonb_array_elements(x->'options') o where jsonb_typeof(o)<>'string' or length(o#>>'{}') not between 1 and 2000) else true end or case when (x->>'correct') ~ '^[0-5]$' and jsonb_typeof(x->'options')='array' then (x->>'correct')::int>=jsonb_array_length(x->'options') else true end) then return jsonb_build_object('status','unavailable');end if;
+ if exists(select 1 from unnest(c.scope) k where not exists(select 1 from academy_private.beyond_published_units p where p.course_key=p_course and p.unit_key=k)) then return jsonb_build_object('status','materials_pending'); end if;
+ select * into a from public.academy_beyond_exam_attempts where user_id=u and course_key=p_course and exam_key=p_exam and version=c.version and submitted_at is null and expires_at>now() order by started_at desc limit 1;
+ if not found then
+  if exists(select 1 from public.academy_beyond_exam_attempts where user_id=u and course_key=p_course and exam_key=p_exam and version=c.version and passed) then return jsonb_build_object('status','already_passed');end if;
+  if p_exam='final' and exists(select 1 from academy_private.beyond_exam_configs where course_key=p_course and exam_key='midterm') and not exists(select 1 from public.academy_beyond_exam_attempts m join academy_private.beyond_exam_configs x on x.course_key=m.course_key and x.exam_key=m.exam_key and x.version=m.version and x.enabled where m.user_id=u and m.course_key=p_course and m.exam_key='midterm' and m.passed) then return jsonb_build_object('status','midterm_required');end if;
+  if exists(select 1 from unnest(c.scope) k cross join unnest(array['translation','outline','science','lab','basic']) stage where not coalesce((select case when stage='basic' then true else e.marked end from public.academy_beyond_events e where e.user_id=u and e.course_key=p_course and e.unit_key=k and e.kind=stage order by e.legacy asc,e.seq desc limit 1),false)) then return jsonb_build_object('status','study_required');end if;
+  select count(*),max(started_at) into n,last_start from public.academy_beyond_exam_attempts where user_id=u and course_key=p_course and exam_key=p_exam and started_at>now()-interval '7 days';
+  if n>=3 then return jsonb_build_object('status','limit_reached');end if;
+  if last_start>now()-interval '24 hours' then return jsonb_build_object('status','cooldown','retry_at',last_start+interval '24 hours');end if;
+  insert into public.academy_beyond_exam_attempts(user_id,course_key,exam_key,version,expires_at,total,pass_threshold) values(u,p_course,p_exam,c.version,now()+interval '60 minutes',jsonb_array_length(c.questions),c.pass) returning * into a;
+ end if;
+ select jsonb_agg(jsonb_build_object('prompt',x->'prompt','options',x->'options') order by ord) into q from jsonb_array_elements(c.questions) with ordinality as t(x,ord);
+ return jsonb_build_object('status','active','attempt_id',a.attempt_id,'expires_at',a.expires_at,'questions',q,'version',a.version);
+end $$;
+create function academy_private.beyond_exam_submit(p_attempt uuid,p_answers integer[]) returns jsonb language plpgsql security definer set search_path='' as $$
+declare u uuid:=academy_private.beyond_exam_actor(); a public.academy_beyond_exam_attempts%rowtype; c academy_private.beyond_exam_configs%rowtype; n int;
+begin
+ select * into a from public.academy_beyond_exam_attempts where user_id=u and attempt_id=p_attempt for update;
+ if not found then return jsonb_build_object('status','not_found');end if;
+ if a.submitted_at is not null then return jsonb_build_object('status','graded','attempt_id',a.attempt_id,'score',a.score,'correct',a.correct,'total',a.total,'passed',a.passed,'submitted_at',a.submitted_at);end if;
+ if a.expires_at<=now() then return jsonb_build_object('status','expired');end if;
+ select * into c from academy_private.beyond_exam_configs where course_key=a.course_key and exam_key=a.exam_key and version=a.version and enabled;
+ if not found or jsonb_array_length(c.questions)<>a.total then return jsonb_build_object('status','unavailable');end if;
+ if p_answers is null or array_ndims(p_answers) is distinct from 1 or array_lower(p_answers,1) is distinct from 1 or cardinality(p_answers)<>a.total or exists(select 1 from jsonb_array_elements(c.questions) with ordinality t(x,i) where p_answers[i::int] is null or p_answers[i::int]<0 or p_answers[i::int]>=jsonb_array_length(x->'options')) then return jsonb_build_object('status','invalid_answers');end if;
+ select count(*) into n from jsonb_array_elements(c.questions) with ordinality t(x,i) where (x->>'correct')::int=p_answers[i::int];
+ update public.academy_beyond_exam_attempts set submitted_at=now(),correct=n where user_id=u and attempt_id=p_attempt returning * into a;
+ return jsonb_build_object('status','graded','attempt_id',a.attempt_id,'score',a.score,'correct',a.correct,'total',a.total,'passed',a.passed,'submitted_at',a.submitted_at);
+end $$;
+create function public.academy_beyond_exam_start(p_course text,p_exam text) returns jsonb language sql security invoker set search_path='' as $$ select academy_private.beyond_exam_start(p_course,p_exam) $$;
+create function public.academy_beyond_exam_submit(p_attempt uuid,p_answers integer[]) returns jsonb language sql security invoker set search_path='' as $$ select academy_private.beyond_exam_submit(p_attempt,p_answers) $$;
+revoke all on function academy_private.beyond_exam_actor(),academy_private.beyond_exam_start(text,text),academy_private.beyond_exam_submit(uuid,integer[]),public.academy_beyond_exam_start(text,text),public.academy_beyond_exam_submit(uuid,integer[]) from public,anon,authenticated;
+grant execute on function academy_private.beyond_exam_start(text,text),academy_private.beyond_exam_submit(uuid,integer[]),public.academy_beyond_exam_start(text,text),public.academy_beyond_exam_submit(uuid,integer[]) to authenticated;
+-- Preserve the existing export contract and include only caller's own history.
+create or replace function public.academy_export_my_learning() returns jsonb language sql stable set search_path='' as $$
+select jsonb_build_object('exported_at',now(),
+'profiles',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id'),'[]'::jsonb) from public.academy_profiles t where user_id=auth.uid()),
+'progress',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by lesson_id),'[]'::jsonb) from public.academy_progress t where user_id=auth.uid()),
+'favorites',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by lesson_id),'[]'::jsonb) from public.academy_favorites t where user_id=auth.uid()),
+'notes',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by lesson_id),'[]'::jsonb) from public.academy_notes t where user_id=auth.uid()),
+'attempts',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by attempted_at),'[]'::jsonb) from public.academy_attempts t where user_id=auth.uid()),
+'suggestions',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by created_at),'[]'::jsonb) from public.academy_suggestions t where user_id=auth.uid()),
+'course_study',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by course_key,unit_key),'[]'::jsonb) from public.academy_course_study t where user_id=auth.uid()),
+'beyond_events',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by seq),'[]'::jsonb) from public.academy_beyond_events t where user_id=auth.uid()),
+'beyond_exams',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by started_at),'[]'::jsonb) from public.academy_beyond_exam_attempts t where user_id=auth.uid()),
+'reports',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by created_at),'[]'::jsonb) from public.academy_reports t where user_id=auth.uid()))
+$$;
 commit;
