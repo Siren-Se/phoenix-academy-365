@@ -57,7 +57,7 @@
     "title": "Первинне джерело",
     "category": "Джерела",
     "english": "Primary source",
-    "definition": "Початковий документ, запис або повідомлення, на який посилаються інші матеріали.",
+    "definition": "Документ, запис, свідчення чи інший матеріал, безпосередньо пов’язаний із предметом дослідження. Первинність залежить від дослідницького питання.",
     "example": "Уявний музей публікує анонс. П’ять сайтів повторюють його текст. Це одне відоме першоджерело, а не п’ять незалежних підтверджень.",
     "limit": "Первинне джерело теж може містити неточності. Походження і достовірність змісту перевіряють окремо.",
     "caption": "Джерело → перекази → перевірка",
@@ -71,9 +71,9 @@
     "category": "Право",
     "english": "International humanitarian law (IHL)",
     "definition": "Правові норми, що обмежують наслідки збройних конфліктів і захищають людей.",
-    "example": "Перша Женевська конвенція 1864 року, чотири конвенції 1949 року та додаткові протоколи 1977 року є важливими етапами гуманітарного захисту.",
+    "example": "Перша Женевська конвенція 1864 року, чотири конвенції 1949 року та додаткові протоколи 1977 і 2005 років є важливими етапами гуманітарного захисту.",
     "limit": "Правова оцінка конкретної ситуації потребує контексту та відповідної фахової компетентності.",
-    "caption": "1864 · 1949 · 1977",
+    "caption": "1864 · 1949 · 1977 · 2005",
     "source": "МКЧХ · Protected persons",
     "url": "https://www.icrc.org/en/law-and-policy/protected-persons",
     "path": "M40 8 L65 17 V33 Q63 50 40 61 Q17 50 15 33 V17 Z M29 33 L37 41 L53 25"
@@ -104,7 +104,7 @@
     "url": "https://bezpeka.dsns.gov.ua/materials/minna-bezpeka-pislya-obstrilu-shcho-potribno-znaty",
     "path": "M40 9 L73 59 H7 Z M40 25 V42 M40 49 V50"
   }
-],copy=x=>JSON.parse(JSON.stringify(x)),get=k=>items.find(x=>x.key===k),el=(t,c,txt)=>{const n=document.createElement(t);if(c)n.className=c;if(txt!=null)n.textContent=txt;return n},url=k=>'#originals/atlas/military-basics'+(k?'/'+k:''),link=(txt,href,cls='original-nav-link')=>{const a=el('a',cls,txt);a.href=href;return a},norm=s=>String(s||'').normalize('NFKC').toLocaleLowerCase('uk').trim(),filter=(q='',cat='all')=>items.filter(x=>(cat==='all'||x.category===cat)&&(!norm(q)||norm([x.title,x.english,x.category,x.definition].join(' ')).includes(norm(q)))).map(copy);
+],copy=x=>JSON.parse(JSON.stringify(x)),get=k=>items.find(x=>x.key===k),el=(t,c,txt)=>{const n=document.createElement(t);if(c)n.className=c;if(txt!=null)n.textContent=txt;return n},url=k=>'#originals/atlas/military-basics'+(k?'/'+k:''),link=(txt,href,cls='original-nav-link')=>{const a=el('a',cls,txt);a.href=href;return a},norm=s=>String(s||'').normalize('NFKC').replace(/[’ʼ‘`]/g,"'").toLocaleLowerCase('uk').trim(),filter=(q='',cat='all')=>items.filter(x=>(cat==='all'||x.category===cat)&&(!norm(q)||norm([x.title,x.english,x.category,x.definition].join(' ')).includes(norm(q)))).map(copy);
 function art(x){const s=(t,a)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',t);for(const [k,v] of Object.entries(a))n.setAttribute(k,String(v));return n},v=s('svg',{viewBox:'0 0 160 90',role:'img','aria-label':'Умовна схема: '+x.title,class:'military-atlas-art'});v.append(s('rect',{width:160,height:90,rx:8,fill:'#252c39'}));for(const r of [28,38])v.append(s('circle',{cx:80,cy:45,r,fill:'none',stroke:'#9aaed4',opacity:.15}));const g=s('g',{transform:'translate(40 10)'});g.append(s('path',{d:x.path,stroke:'#9aaed4','stroke-width':2,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));v.append(g);return v}
 function render(root,key=null){const x=key?get(key):null;if(key&&!x)return false;const intro=el('div','panel original-page-head');intro.append(link(key?'← До енциклопедії':'← До курсу',key?url():'#originals/course/military-basics','original-back'),el('div','eyebrow','PHOENIX · Технологічна грамотність'),el('h2','',x?x.title:'Енциклопедія технологічних понять'),el('p','mini muted',x?x.english+' · '+x.category:items.length+' довідкових карток · цивільна освіта'));if(!x)intro.append(el('p','','Загальні поняття, історичний контекст, джерела та цивільна безпека. Це довідник, не каталог озброєнь і не оперативний ресурс.'));root.append(intro);
 if(!x){const controls=el('div','panel military-atlas-filters'),ql=el('label','yoga-filter-label','Пошук поняття'),q=el('input'),cl=el('label','yoga-filter-label','Категорія'),cat=el('select'),count=el('p','mini muted'),result=el('div','military-atlas-grid');q.type='search';q.value='';q.placeholder='Наприклад, зв’язок';ql.append(q);[['all','Усі категорії'],...[...new Set(items.map(v=>v.category))].map(v=>[v,v])].forEach(([v,n])=>{const opt=el('option','',n);opt.value=v;cat.append(opt)});cat.value='all';cl.append(cat);count.setAttribute('role','status');function draw(){const rows=filter(q.value,cat.value);count.textContent='Знайдено: '+rows.length+' із '+items.length;result.replaceChildren();if(!rows.length)result.append(el('p','panel muted','Немає карток за вибраними умовами.'));rows.forEach(v=>{const a=link('',url(v.key),'panel military-atlas-card');a.dataset.militaryTerm=v.key;a.append(art(v),el('strong','',v.title),el('small','muted',v.category),el('small','',v.definition),el('span','original-nav-arrow','Читати →'));result.append(a)})}q.oninput=cat.onchange=draw;const reset=el('button','','Скинути фільтри');reset.type='button';reset.onclick=()=>{q.value='';cat.value='all';draw()};controls.append(ql,cl,reset,count);root.append(controls,result,el('p','mini muted','Довідник не змінює навчальні позначки. Усі схеми умовні й створені PHOENIX.'));draw();return true}
