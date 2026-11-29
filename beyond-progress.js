@@ -1,0 +1,25 @@
+/* Beyond: personal, self-reported study progress. Local-only, isolated by reader account.
+No official grades, XP, certificates or cloud sync. */
+(function(){
+const prefix='phoenix-beyond-progress-v1:',uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const stages=['translation','outline','science','lab'],labels={translation:'Переклад прочитано',outline:'Конспект опрацьовано',science:'Науковий коментар опрацьовано',lab:'Практику виконано'},limits={basic:10,advanced:5};
+let owner=null,epoch=0,data=Object.create(null),healthy=true;
+const validOwner=s=>s==='guest'||uuid.test(s||'');
+const validKey=k=>typeof k==='string'&&/^[a-z0-9-]{1,120}\/[a-z0-9-]{1,120}$/.test(k);
+function clean(v){const x={marks:{},scores:{}};for(const k of stages)if(v?.marks?.[k]===true)x.marks[k]=true;for(const [k,max] of Object.entries(limits)){const s=v?.scores?.[k];if(s&&Number.isInteger(s.last)&&Number.isInteger(s.best)&&Number.isInteger(s.attempts)&&s.last>=0&&s.best>=s.last&&s.best<=max&&s.attempts>=1&&s.attempts<=100000)x.scores[k]={last:s.last,best:s.best,attempts:s.attempts}}return x}
+function select(s){owner=validOwner(s)?s:null;epoch++;data=Object.create(null);healthy=true;if(!owner)return;try{const raw=JSON.parse(localStorage.getItem(prefix+owner)||'{}');for(const [k,v] of Object.entries(raw))if(validKey(k))data[k]=clean(v)}catch{healthy=false}}
+function persist(){if(!owner)return false;try{localStorage.setItem(prefix+owner,JSON.stringify(data));healthy=true;return true}catch{healthy=false;return false}}
+function clear(s=owner){if(!validOwner(s))return false;if(s===owner){data=Object.create(null);epoch++;healthy=true}try{localStorage.removeItem(prefix+s);return true}catch{if(s===owner)healthy=false;return false}}
+function get(k){return clean(data[k])}
+function ready(k,stage){return stage==='translation'?!!window.PhoenixAcademicReader?.has(k):!!window.PhoenixBeyondContent?.has(k,stage)}
+function mark(k,stage,on){if(!owner||!validKey(k)||!stages.includes(stage)||!ready(k,stage))return false;const v=get(k);if(on===true)v.marks[stage]=true;else delete v.marks[stage];data[k]=v;return persist()}
+function score(k,kind,n){const max=limits[kind];if(!owner||!validKey(k)||!ready(k,'quiz')||!Number.isInteger(max)||!Number.isInteger(n)||n<0||n>max)return false;const v=get(k),old=v.scores[kind];v.scores[kind]={last:n,best:Math.max(n,old?.best||0),attempts:Math.min(100000,(old?.attempts||0)+1)};data[k]=v;return persist()}
+function tracker(k){const token=epoch;return (kind,n)=>token===epoch&&score(k,kind,n)}
+function stats(k){const v=get(k),available=stages.filter(s=>ready(k,s)),quiz=ready(k,'quiz');return {done:available.filter(s=>v.marks[s]).length+(quiz&&v.scores.basic?1:0),total:available.length+(quiz?1:0),marks:v.marks,scores:v.scores}}
+function courseStats(c){let done=0,total=0,units=0,completed=0;for(const u of c.units){const s=stats(c.key+'/'+u.key);if(s.total){units++;done+=s.done;total+=s.total;if(s.done===s.total)completed++}}return {done,total,units,completed}}
+const el=(tag,cls,t)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(t!==undefined)x.textContent=t;return x};
+function courseMeter(c){const s=courseStats(c),b=el('div','course-local-meter');b.append(el('small','',s.total?'PHOENIX · '+s.done+' / '+s.total+' етапів · '+s.completed+' / '+s.units+' доступних лекцій':'Українські навчальні матеріали ще готуються'));if(s.total){const m=el('div','meter'),f=el('span');f.style.width=100*s.done/s.total+'%';m.append(f);b.append(m)}b.append(el('small','muted','Лише цей пристрій; не оцінка Yale.'));return b}
+function unitPanel(k){const b=el('div','beyond-local-progress');function draw(){b.replaceChildren();const s=stats(k);if(!s.total)return;b.append(el('p','mini muted','Особисте опрацювання · '+s.done+' / '+s.total+' · лише цей пристрій'));const m=el('div','meter'),f=el('span');f.style.width=100*s.done/s.total+'%';m.append(f);b.append(m);if(s.scores.basic)b.append(el('p','mini muted','Самоперевірка: остання '+s.scores.basic.last+'/10 · найкраща '+s.scores.basic.best+'/10'));if(s.scores.advanced)b.append(el('p','mini muted','Поглиблена: остання '+s.scores.advanced.last+'/5 · найкраща '+s.scores.advanced.best+'/5'))}draw();return {node:b,refresh:draw}}
+function stageControl(k,stage,refresh){const b=el('div','beyond-local-control');if(!stages.includes(stage)||!ready(k,stage))return b;const token=epoch,caption=el('label','course-check'),check=el('input'),status=el('p','mini muted','Особиста позначка, без XP.');check.type='checkbox';check.checked=!!get(k).marks[stage];check.disabled=!owner;caption.append(check,el('span','',labels[stage]));check.onchange=()=>{if(token!==epoch){check.disabled=true;return}const ok=mark(k,stage,check.checked);status.textContent=ok?'Збережено на цьому пристрої.':'Не вдалося записати в локальне сховище. Позначка може зникнути.';refresh?.()};b.append(caption,status);return b}
+window.PhoenixBeyondProgress={select,clear,get,mark,score,tracker,stats,courseStats,courseMeter,unitPanel,stageControl,active:()=>!!owner,healthy:()=>healthy,snapshot:()=>JSON.parse(JSON.stringify(data))};
+})();
