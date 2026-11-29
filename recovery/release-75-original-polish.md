@@ -1,0 +1,3 @@
+# Release 75 · Author-course visual polish
+
+Nine original lightweight SVG course banners, breadcrumbs on direction/course/module/lesson screens, visible device-local progress on published course cards, recent lesson shortcut per guest/account. Program progress denominator is planned lesson count; available block counts shown separately. Last lesson metadata is included in existing local exports/clear/delete, no cloud sync or new database changes. Planned courses do not display fabricated progress. Existing direct routes and lesson version remain intact. Mock DOM, JS syntax, scope isolation, save/restore/clear checked. Mobile/browser acceptance pending.
