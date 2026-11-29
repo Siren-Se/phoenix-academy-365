@@ -15,7 +15,9 @@ root.append(el('h4','','3. Перевірка тверджень'),el('p','','Ч
 /* Original PHOENIX ambient harmony, synthesized locally via Web Audio.
    No recording, network service, microphone, autoplay or existing song. */
 let musicRun=null;
-function finishMusic(run,message){if(musicRun!==run)return;musicRun=null;run.closed=true;run.ctx.onstatechange=null;try{const result=run.ctx.close();result?.catch?.(()=>{})}catch{}run.done(message)}
+function requestPlayback(run){try{const session=window.navigator?.audioSession;if(session){run.audioSession=session;run.previousAudioType=session.type;session.type='playback'}}catch{}}
+function restorePlayback(run){try{if(run.audioSession?.type==='playback'&&typeof run.previousAudioType==='string')run.audioSession.type=run.previousAudioType}catch{}}
+function finishMusic(run,message){if(musicRun!==run)return;musicRun=null;run.closed=true;run.ctx.onstatechange=null;try{const result=run.ctx.close();result?.catch?.(()=>{})}catch{}restorePlayback(run);run.done(message)}
 function stopMusic(){if(musicRun)finishMusic(musicRun,'Музику зупинено.')}
 window.PhoenixYogaMusic={stop:stopMusic};
 if(window.addEventListener){window.addEventListener('hashchange',stopMusic);window.addEventListener('pagehide',stopMusic)}
@@ -28,14 +30,14 @@ const harmony=[
 ];
 function scheduleAmbient(run){
  const ctx=run.ctx,start=ctx.currentTime+.08,duration=120,master=run.master;
- const envelope=ctx.createGain();envelope.gain.setValueAtTime(0,start);envelope.gain.linearRampToValueAtTime(1,start+2);envelope.gain.setValueAtTime(1,start+duration-5);envelope.gain.linearRampToValueAtTime(0,start+duration);envelope.connect(master);
+ const envelope=ctx.createGain();envelope.gain.setValueAtTime(0,start);envelope.gain.linearRampToValueAtTime(1,start+1);envelope.gain.setValueAtTime(1,start+duration-5);envelope.gain.linearRampToValueAtTime(0,start+duration);envelope.connect(master);
  const freq=n=>440*Math.pow(2,(n-69)/12);
  function tone(note,t,len,amp,attack,release,type='sine'){
   const osc=ctx.createOscillator(),g=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq(note),t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+attack);g.gain.setValueAtTime(amp,t+len-release);g.gain.linearRampToValueAtTime(0,t+len);osc.connect(g);g.connect(envelope);osc.start(t);osc.stop(t+len);osc.onended=()=>{try{osc.disconnect();g.disconnect()}catch{}};return osc
  }
  harmony.forEach((chord,i)=>{
   const t=start+i*8,len=i===harmony.length-1?8:9.5;
-  chord.forEach((n,j)=>{tone(n,t,len,j===0?.105:.072,2.2,2.6);tone(n+12,t,len,.011,2.2,2.6,'sine')});
+  chord.forEach((n,j)=>{tone(n,t,len,j===0?.105:.072,i===0?.75:2.2,2.6);tone(n+12,t,len,.011,2.2,2.6,'sine')});
   // Sparse, gentle upper-register motif drawn from each current chord.
   if(i%2===0)tone(chord[2]+12,t+2.4,4.6,.033,.22,3.7);
   else tone(chord[3]+12,t+3.0,4.1,.026,.3,3.2)
@@ -45,8 +47,8 @@ function scheduleAmbient(run){
  clock.onended=()=>finishMusic(run,'Композиція завершилася. За бажанням можна повторити.');
 }
 function musicPanel(root){
- const panel=el('div','panel yoga-music'),status=el('p','mini muted','Музика необов’язкова. Починається лише після натискання кнопки.'),label=el('label','yoga-music-volume','Гучність'),volume=el('input'),value=el('span','mini muted','25%');
- status.setAttribute('role','status');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value='25';volume.setAttribute('aria-label','Гучність музичного супроводу');volume.setAttribute('aria-valuetext','25 відсотків');label.append(volume,value);
+ const panel=el('div','panel yoga-music'),status=el('p','mini muted','Музика необов’язкова. Починається лише після натискання кнопки.'),label=el('label','yoga-music-volume','Гучність'),volume=el('input'),value=el('span','mini muted','50%');
+ status.setAttribute('role','status');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value='50';volume.setAttribute('aria-label','Гучність музичного супроводу');volume.setAttribute('aria-valuetext','50 відсотків');label.append(volume,value);
  const update=()=>{const playing=!!musicRun&&musicRun.panel===panel;play.disabled=playing;stop.disabled=!playing};
  const done=message=>{status.textContent=message;update()};
  const play=makeButton('Увімкнути музику',()=>{
@@ -54,13 +56,13 @@ function musicPanel(root){
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio){done('Музика недоступна на цьому пристрої. Текстова практика залишається доступною.');return}
   let run;
   try{
-   const ctx=new Audio();run={ctx,panel,closed:false,started:false,done};musicRun=run;ctx.onstatechange=()=>{if(musicRun===run&&run.started&&ctx.state!=='running')finishMusic(run,'Відтворення перервано системою. За бажанням увімкни музику повторно.')};run.master=ctx.createGain();run.master.gain.value=Number(volume.value)/100*.48;run.master.connect(ctx.destination);update();status.textContent='Підготовка музики…';
-   Promise.resolve(ctx.resume()).then(()=>{if(musicRun!==run||run.closed)return;if(ctx.state!=='running'){finishMusic(run,'Не вдалося відтворити музику. Спробуй ще раз або обери тишу.');return}if(panel.isConnected===false||document.hidden){finishMusic(run,'Музику зупинено.');return}scheduleAmbient(run);run.started=true;status.textContent='Звучить «Тиха присутність» · 2 хвилини.'}).catch(()=>finishMusic(run,'Музика недоступна. Можна продовжити в тиші.'));
+   const ctx=new Audio();run={ctx,panel,closed:false,started:false,done};musicRun=run;requestPlayback(run);ctx.onstatechange=()=>{if(musicRun===run&&run.started&&ctx.state!=='running')finishMusic(run,'Відтворення перервано системою. За бажанням увімкни музику повторно.')};run.master=ctx.createGain();run.master.gain.value=Number(volume.value)/100*.70;run.master.connect(ctx.destination);update();status.textContent='Підготовка музики…';
+   Promise.resolve(ctx.resume()).then(()=>{if(musicRun!==run||run.closed)return;if(ctx.state!=='running'){finishMusic(run,'Не вдалося відтворити музику. Спробуй ще раз або обери тишу.');return}if(panel.isConnected===false||document.hidden){finishMusic(run,'Музику зупинено.');return}scheduleAmbient(run);run.started=true;status.textContent='Відтворення «Тиха присутність» запущено · 2 хвилини. Якщо не чути звуку, перевір гучність медіа, беззвучний режим і підключені навушники.'}).catch(()=>finishMusic(run,'Музика недоступна. Можна продовжити в тиші.'));
   }catch{if(run&&musicRun===run)finishMusic(run,'Музика недоступна. Можна продовжити в тиші.');else done('Музика недоступна. Можна продовжити в тиші.')}
  });
  const stop=makeButton('Зупинити музику',()=>{if(musicRun?.panel===panel)stopMusic()});
- volume.oninput=()=>{const n=Number(volume.value);value.textContent=n+'%';volume.setAttribute('aria-valuetext',n+' відсотків');if(musicRun?.panel===panel){try{const run=musicRun;run.master.gain.setTargetAtTime(n/100*.48,run.ctx.currentTime,.12)}catch{}}};
- panel.append(el('h4','','Музичний супровід'),el('p','yoga-music-title','Тиха присутність'),el('p','mini muted','Авторська інструментальна ембієнт-композиція PHOENIX · 2 хв · без голосу та заданого ритму дихання.'),play,stop,label,status,el('p','','Обери комфортне положення або залишайся як є. За бажанням поміть форму чи колір нейтрального предмета, відчуття опори або природне дихання. Нічого не форсуй. Можна завершити у будь-який момент.'));root.append(panel);update()
+ volume.oninput=()=>{const n=Number(volume.value);value.textContent=n+'%';volume.setAttribute('aria-valuetext',n+' відсотків');if(musicRun?.panel===panel){try{const run=musicRun;run.master.gain.setTargetAtTime(n/100*.70,run.ctx.currentTime,.12)}catch{}}};
+ panel.append(el('h4','','Музичний супровід'),el('p','yoga-music-title','Тиха присутність'),el('p','mini muted','Авторська інструментальна ембієнт-композиція PHOENIX · 2 хв · без голосу та заданого ритму дихання.'),play,stop,label,status,el('p','mini muted','На iPhone за відсутності звуку вимкни беззвучний режим, збільш гучність медіа та повтори запуск. Браузер не може підтвердити, чи звук фізично чути.'),el('p','','Обери комфортне положення або залишайся як є. За бажанням поміть форму чи колір нейтрального предмета, відчуття опори або природне дихання. Нічого не форсуй. Можна завершити у будь-який момент.'));root.append(panel);update()
 }
 
 function prepare(root){const panel=el('div','yoga-prep panel'),count=el('p','mini muted'),items=['Маю комфортне місце або обираю лише читання','Якщо потрібна опора, вона стійка','Одяг не заважає комфортному положенню','Ознайомилась/ознайомився з правилами безпеки','Обрала/обрав зручне положення або пропуск'],checks=[];count.setAttribute('role','status');function update(){const n=checks.filter(x=>x.checked).length;count.textContent='Позначено: '+n+' із '+items.length+(n===items.length?' · підготовку переглянуто.':'')};panel.append(el('h4','','Підготовка до практики'),el('p','mini muted','Добровільний чекліст, не медична оцінка готовності. Можна пройти заняття без вправ.'));items.forEach(txt=>{const label=el('label','yoga-prep-item'),field=el('input');field.type='checkbox';field.checked=false;field.onchange=update;checks.push(field);label.append(field,el('span','',txt));panel.append(label)});panel.append(count);update();root.append(panel)}
