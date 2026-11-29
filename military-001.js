@@ -279,7 +279,8 @@ api.register({
   ]
 });api.registerLesson('military-basics','classification','intro',{
   "version": "1.0",
-  "editorial": "83",
+  "editorial": "84",
+  "atlasLink": "#originals/atlas/military-basics",
   "title": "Як розуміти військову техніку: класифікація, термінологія та контекст",
   "minutes": [
     30,
