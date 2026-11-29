@@ -355,9 +355,19 @@
       "NASA · Hubble vs. Webb",
       "https://science.nasa.gov/mission/hubble/observatory/hubble-vs-webb/",
       "Порівняння наукових можливостей телескопів."
+    ],
+    [
+      "NASA · Hubble-Webb Mirror Comparison",
+      "https://science.nasa.gov/asset/webb/hubble-webb-mirror-comparison/",
+      "Розміри дзеркал та офіційна ілюстрація."
+    ],
+    [
+      "NASA · MACS 0416",
+      "https://science.nasa.gov/asset/webb/macs-0416-hubble-acs-and-wfc3-webb-nircam-image/",
+      "Комбіноване наукове зображення та опис фільтрів."
     ]
   ],
-  "route": "Основний маршрут: 75–100 хв. Вступ, теорія, інтерактивний атлас, чотири лабораторії, базова практика й конспект. Поглиблений тест, дослідницький рівень, відкриті завдання та наукові кейси можна виконувати окремо.",
+  "route": "Обери один із двох орієнтовних маршрутів. Усі матеріали доступні незалежно від вибору. Позначки опрацювання — твоє рішення, а не оцінка.",
   "projectNote": "Для майбутнього атласу створи п’ять карток із позначенням величини, одиниці, джерела та невизначеності.",
   "tiers": [
     {
@@ -678,5 +688,66 @@
       "Webb оптимізовано для інфрачервоного діапазону, тоді як Hubble спостерігає також у видимому та ультрафіолетовому. Різні довжини хвиль допомагають вивчати різні властивості джерел. Питання: чому довші хвилі корисні для дослідження дуже далеких галактик?",
       "https://science.nasa.gov/mission/hubble/observatory/hubble-vs-webb/"
     ]
-  ]
+  ],
+  "routes": [
+    {
+      "title": "Дослідник",
+      "time": "30–45 хв",
+      "description": "Основний маршрут: вступ, основні пояснення теорії, атлас, лабораторії 1–2, задачі 1–3, конспект і базовий тест. Інші матеріали доступні за бажанням."
+    },
+    {
+      "title": "Науковець",
+      "time": "90–120 хв",
+      "description": "Повна теорія, усі чотири лабораторії, сім задач, наукові кейси, усі рівні тестування та відкриті завдання."
+    }
+  ],
+  "figures": [
+    {
+      "section": 0,
+      "title": "Земля — Місяць: масштабна модель",
+      "kind": "diagram",
+      "diagram": "earth-moon",
+      "description": "Якщо діаметр Землі 1 см, середня відстань до Місяця від її центра становить приблизно 30 см. Розміри тіл і відстань на схемі подані пропорційно, умовно без деталей поверхні.",
+      "credit": "Схема PHOENIX; числа з матеріалу заняття."
+    },
+    {
+      "section": 3,
+      "title": "Від паралаксу до відстані",
+      "kind": "diagram",
+      "diagram": "parallax",
+      "description": "Чим менший паралактичний кут, тим більша відстань. Стрілки умовні, кути перебільшено.",
+      "credit": "Схема PHOENIX за OpenStax Astronomy 2e, §19.2."
+    },
+    {
+      "section": 5,
+      "title": "Hubble Ultra Deep Field",
+      "kind": "photo",
+      "url": "https://science.nasa.gov/wp-content/uploads/2023/03/careers-science-jpg.webp",
+      "source": "https://science.nasa.gov/image-detail/hubble-sees-galaxies-galore/",
+      "description": "Наукове композитне зображення: приблизно 10 тисяч галактик. Різні об’єкти показують випромінювання з різних епох.",
+      "credit": "NASA, ESA, S. Beckwith and the HUDF Team (STScI), and B. Mobasher (STScI)",
+      "size": "≈ 11,4 МБ"
+    },
+    {
+      "section": 5,
+      "title": "Дзеркала Hubble та Webb",
+      "kind": "photo",
+      "url": "https://assets.science.nasa.gov/dynamicimage/assets/science/missions/webb/outreach/migrated/2016/STScI-01EVT0E0YH2THEX81203Y9T370.jpg?crop=faces%2Cfocalpoint&fit=clip&h=1143&w=1600",
+      "source": "https://science.nasa.gov/asset/webb/hubble-webb-mirror-comparison/",
+      "description": "Офіційна порівняльна ілюстрація розмірів головних дзеркал: Hubble 2,4 м і Webb близько 6,6 м.",
+      "credit": "NASA, ESA, CSA, STScI",
+      "size": "≈ 565 КБ"
+    },
+    {
+      "section": 5,
+      "title": "Скупчення галактик MACS 0416",
+      "kind": "photo",
+      "url": "https://assets.science.nasa.gov/dynamicimage/assets/science/missions/webb/science/2023/11/STScI-01HDHAVM4K4220Z79YTMP1K7VM.png?crop=faces%2Cfocalpoint&fit=clip&h=4133&w=4457",
+      "source": "https://science.nasa.gov/asset/webb/macs-0416-hubble-acs-and-wfc3-webb-nircam-image/",
+      "description": "Композит даних Hubble та Webb, кольори відповідають різним діапазонам спостереження. Це не звичайна фотографія у природних кольорах.",
+      "credit": "NASA, ESA, CSA, STScI, Jose Diego (IFCA), Jordan D’Silva (UWA), Anton Koekemoer (STScI), Jake Summers (ASU), Rogier Windhorst (ASU), Haojing Yan (University of Missouri); Image Processing: Joseph DePasquale (STScI)",
+      "size": "до 34,61 МБ"
+    }
+  ],
+  "editorial": "73"
 });})();
