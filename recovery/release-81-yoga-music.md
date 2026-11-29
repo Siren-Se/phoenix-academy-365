@@ -1,0 +1,3 @@
+# Release 81 · Instrumental yoga ambience
+
+Replace browser speech with original 120-second ambient harmony synthesized using Web Audio. Manual play/stop, conservative default gain, volume adjustment, no microphone, third-party audio or autoplay; text instructions remain. Stop on skip, lesson redraw, hash change, page hide and hidden document; automatic completion closes audio context. Unsupported audio falls back to silence and text. Lesson version 1.0 retained, no database change. Syntax and targeted mock DOM/Web Audio tests passed; actual listening quality, iPhone playback and full browser regression not verified.

@@ -8,17 +8,62 @@ function makeButton(text,fn){const b=el('button','',text);b.type='button';b.oncl
 api.registerActivity('yoga-limbs',root=>{root.append(el('h4','','Карта восьми складових'),el('p','','Оберіть поняття. Це філософська карта, а не послідовність фізичних вправ.'));const nav=el('div','original-stage-nav'),out=el('p','original-lab-result'),example=el('p','mini muted'),btns=[],art=svg('svg',{viewBox:'0 0 320 250',role:'img','aria-label':'Вісім пелюсток, умовне позначення восьми складових йоги'});out.setAttribute('role','status');const petals=[];for(let i=0;i<8;i++){const g=svg('g',{transform:'translate(160 125) rotate('+i*45+')'}),p=svg('path',{d:'M0 -8 C-48 -35 -42 -95 0 -111 C42 -95 48 -35 0 -8Z',fill:'#294640',stroke:'#95c8ab'});g.append(p);art.append(g);petals.push(p)}for(let i=0;i<8;i++){const n=svg('text',{x:160+79*Math.sin(i*Math.PI/4),y:129-79*Math.cos(i*Math.PI/4),'text-anchor':'middle',fill:'#f5e8cb','font-size':14});n.textContent=String(i+1);art.append(n)}art.append(svg('circle',{cx:160,cy:125,r:29,fill:'#1d302e',stroke:'#dfbc83'}));const title=svg('text',{x:160,y:130,'text-anchor':'middle',fill:'#dfbc83','font-size':13});title.textContent='ЙОГА';art.append(title);function show(i){out.textContent=limbs[i][0]+' · '+limbs[i][1];example.textContent=limbs[i][2];btns.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));petals.forEach((p,j)=>p.setAttribute('fill',i===j?'#4d7866':'#294640'))}limbs.forEach(([n],i)=>{const b=makeButton(String(i+1)+'. '+n,()=>show(i));btns.push(b);nav.append(b)});root.append(art,nav,out,example);show(0);
 root.append(el('h4','','Історична шкала'),el('p','mini muted','Широкі періоди частково перекриваються; це не точна хронологія.'));const timeline=el('div','original-stage-nav'),info=el('p','original-lab-result'),bs=[];info.setAttribute('role','status');function choose(i){info.textContent=periods[i][0]+': '+periods[i][1];bs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))}periods.forEach(([n],i)=>{const b=makeButton(n,()=>choose(i));bs.push(b);timeline.append(b)});root.append(timeline,info);choose(0)});
 api.registerActivity('yoga-safety',root=>{prepare(root);root.append(el('h4','','1. Лабораторія безпечних рішень'),el('p','','Вигадані навчальні ситуації, не медична оцінка.'));scenarios.forEach(([q,options,correct,why])=>{const block=el('div','original-question'),out=el('p','mini'),bs=[];out.setAttribute('role','status');block.append(el('b','',q));options.forEach((x,i)=>{const b=makeButton(x,()=>{bs.forEach((v,j)=>{v.setAttribute('aria-pressed',String(i===j));v.className=j===i?(i===correct?'original-correct':'original-wrong'):''});out.textContent=(i===correct?'Безпечніший вибір. ':'Спробуй ще раз. ')+why});bs.push(b);block.append(b)});block.append(out);root.append(block)});
-root.append(el('h4','','2. Добровільна практика уваги'),el('p','','Залишайся у звичному комфортному положенні, наприклад сидячи на стійкому стільці. Не змінюй ритм дихання. Можна пропустити будь-який крок.'));const box=el('div','original-lab-result'),out=el('p','','Обери спосіб спостереження або пропусти практику.'),nav=el('div','original-stage-nav');out.setAttribute('role','status');const opts=[['Зовнішній предмет','Подивись на нейтральний предмет у кімнаті. Поміть його колір або форму протягом кількох комфортних митей.'],['Відчуття опори','Поміть контакт тіла зі стільцем або підлогою. Немає потреби змінювати положення.'],['Природне дихання','Якщо комфортно, поміть звичайний вдих і видих. Не рахуй, не поглиблюй і не затримуй дихання.']];opts.forEach(([n,txt])=>nav.append(makeButton(n,()=>{out.textContent=txt+' Завершуй у будь-який момент.'})));nav.append(makeButton('Завершити або пропустити',()=>{out.textContent='Практику завершено або пропущено. Обидва варіанти рівноцінні для навчання.'}));box.append(out);root.append(nav,box);voicePanel(root);
+root.append(el('h4','','2. Добровільна практика уваги'),el('p','','Залишайся у звичному комфортному положенні, наприклад сидячи на стійкому стільці. Не змінюй ритм дихання. Можна пропустити будь-який крок.'));const box=el('div','original-lab-result'),out=el('p','','Обери спосіб спостереження або пропусти практику.'),nav=el('div','original-stage-nav');out.setAttribute('role','status');const opts=[['Зовнішній предмет','Подивись на нейтральний предмет у кімнаті. Поміть його колір або форму протягом кількох комфортних митей.'],['Відчуття опори','Поміть контакт тіла зі стільцем або підлогою. Немає потреби змінювати положення.'],['Природне дихання','Якщо комфортно, поміть звичайний вдих і видих. Не рахуй, не поглиблюй і не затримуй дихання.']];opts.forEach(([n,txt])=>nav.append(makeButton(n,()=>{out.textContent=txt+' Завершуй у будь-який момент.'})));nav.append(makeButton('Завершити або пропустити',()=>{stopMusic();out.textContent='Практику завершено або пропущено. Обидва варіанти рівноцінні для навчання.'}));box.append(out);root.append(nav,box);musicPanel(root);
 root.append(el('h4','','3. Перевірка тверджень'),el('p','','Чим відрізняється обережний науковий висновок від реклами?'));const q=el('div','original-question'),res=el('p','mini');res.setAttribute('role','status');q.append(el('b','','Яке твердження коректніше?'),makeButton('Йога гарантовано лікує всі хвороби',()=>{res.textContent='Ні. Це необґрунтована гарантія.'}),makeButton('Деякі програми можуть підтримувати самопочуття; ефекти залежать від умов',()=>{res.textContent='Так. Це обережне формулювання з межами доказів.'}),res);root.append(q)});
 
 
-let voiceRun=null;
-function stopVoice(){if(voiceRun){const run=voiceRun;voiceRun=null;try{window.speechSynthesis?.cancel()}catch{}run.done('Озвучення зупинено.');}}
-window.PhoenixYogaVoice={stop:stopVoice};
-if(window.addEventListener){window.addEventListener('hashchange',stopVoice);window.addEventListener('pagehide',stopVoice);}
-if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice()});
+/* Original PHOENIX ambient harmony, synthesized locally via Web Audio.
+   No recording, network service, microphone, autoplay or existing song. */
+let musicRun=null;
+function finishMusic(run,message){if(musicRun!==run)return;musicRun=null;run.closed=true;try{const result=run.ctx.close();result?.catch?.(()=>{})}catch{}run.done(message)}
+function stopMusic(){if(musicRun)finishMusic(musicRun,'Музику зупинено.')}
+window.PhoenixYogaMusic={stop:stopMusic};
+if(window.addEventListener){window.addEventListener('hashchange',stopMusic);window.addEventListener('pagehide',stopMusic)}
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMusic()});
+const harmony=[
+ [48,55,64,71],[45,52,60,67],[41,48,57,64],[43,50,57,62],
+ [48,55,64,69],[45,52,60,64],[41,48,60,67],[43,50,60,62],
+ [48,55,62,67],[40,47,55,64],[41,48,57,60],[45,52,60,67],
+ [41,48,57,64],[43,50,60,62],[48,55,60,64]
+];
+function scheduleAmbient(run){
+ const ctx=run.ctx,start=ctx.currentTime+.08,duration=120,master=run.master;
+ const envelope=ctx.createGain();envelope.gain.setValueAtTime(0,start);envelope.gain.linearRampToValueAtTime(1,start+2);envelope.gain.setValueAtTime(1,start+duration-5);envelope.gain.linearRampToValueAtTime(0,start+duration);envelope.connect(master);
+ const freq=n=>440*Math.pow(2,(n-69)/12);
+ function tone(note,t,len,amp,attack,release,type='sine'){
+  const osc=ctx.createOscillator(),g=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq(note),t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+attack);g.gain.setValueAtTime(amp,t+len-release);g.gain.linearRampToValueAtTime(0,t+len);osc.connect(g);g.connect(envelope);osc.start(t);osc.stop(t+len);osc.onended=()=>{try{osc.disconnect();g.disconnect()}catch{}};return osc
+ }
+ harmony.forEach((chord,i)=>{
+  const t=start+i*8,len=i===harmony.length-1?8:9.5;
+  chord.forEach((n,j)=>{tone(n,t,len,j===0?.105:.072,2.2,2.6);tone(n+12,t,len,.011,2.2,2.6,'sine')});
+  // Sparse, gentle upper-register motif drawn from each current chord.
+  if(i%2===0)tone(chord[2]+12,t+2.4,4.6,.033,.22,3.7);
+  else tone(chord[3]+12,t+3.0,4.1,.026,.3,3.2)
+ });
+ // A silent clock oscillator closes the context after the final fade.
+ const clock=ctx.createOscillator(),mute=ctx.createGain();mute.gain.value=0;clock.connect(mute);mute.connect(master);clock.start(start);clock.stop(start+duration+.05);
+ clock.onended=()=>finishMusic(run,'Композиція завершилася. За бажанням можна повторити.');
+}
+function musicPanel(root){
+ const panel=el('div','panel yoga-music'),status=el('p','mini muted','Музика необов’язкова. Починається лише після натискання кнопки.'),label=el('label','yoga-music-volume','Гучність'),volume=el('input'),value=el('span','mini muted','25%');
+ status.setAttribute('role','status');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value='25';volume.setAttribute('aria-label','Гучність музичного супроводу');volume.setAttribute('aria-valuetext','25 відсотків');label.append(volume,value);
+ const update=()=>{const playing=!!musicRun&&musicRun.panel===panel;play.disabled=playing;stop.disabled=!playing};
+ const done=message=>{status.textContent=message;update()};
+ const play=makeButton('Увімкнути музику',()=>{
+  if(musicRun)return;
+  const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio){done('Музика недоступна на цьому пристрої. Текстова практика залишається доступною.');return}
+  let run;
+  try{
+   const ctx=new Audio();run={ctx,panel,closed:false,done};musicRun=run;run.master=ctx.createGain();run.master.gain.value=Number(volume.value)/100*.48;run.master.connect(ctx.destination);update();status.textContent='Підготовка музики…';
+   Promise.resolve(ctx.resume()).then(()=>{if(musicRun!==run||run.closed)return;if(ctx.state!=='running'){finishMusic(run,'Не вдалося відтворити музику. Спробуй ще раз або обери тишу.');return}scheduleAmbient(run);status.textContent='Звучить «Тиха присутність» · 2 хвилини.'}).catch(()=>finishMusic(run,'Музика недоступна. Можна продовжити в тиші.'));
+  }catch{if(run&&musicRun===run)finishMusic(run,'Музика недоступна. Можна продовжити в тиші.');else done('Музика недоступна. Можна продовжити в тиші.')}
+ });
+ const stop=makeButton('Зупинити музику',()=>{if(musicRun?.panel===panel)stopMusic()});
+ volume.oninput=()=>{const n=Number(volume.value);value.textContent=n+'%';volume.setAttribute('aria-valuetext',n+' відсотків');if(musicRun?.panel===panel){try{const run=musicRun;run.master.gain.setTargetAtTime(n/100*.48,run.ctx.currentTime,.12)}catch{}}};
+ panel.append(el('h4','','Музичний супровід'),el('p','yoga-music-title','Тиха присутність'),el('p','mini muted','Авторська інструментальна ембієнт-композиція PHOENIX · 2 хв · без голосу та заданого ритму дихання.'),play,stop,label,status,el('p','','Обери комфортне положення або залишайся як є. За бажанням поміть форму чи колір нейтрального предмета, відчуття опори або природне дихання. Нічого не форсуй. Можна завершити у будь-який момент.'));root.append(panel);update()
+}
+
 function prepare(root){const panel=el('div','yoga-prep panel'),count=el('p','mini muted'),items=['Маю комфортне місце або обираю лише читання','Якщо потрібна опора, вона стійка','Одяг не заважає комфортному положенню','Ознайомилась/ознайомився з правилами безпеки','Обрала/обрав зручне положення або пропуск'],checks=[];count.setAttribute('role','status');function update(){const n=checks.filter(x=>x.checked).length;count.textContent='Позначено: '+n+' із '+items.length+(n===items.length?' · підготовку переглянуто.':'')};panel.append(el('h4','','Підготовка до практики'),el('p','mini muted','Добровільний чекліст, не медична оцінка готовності. Можна пройти заняття без вправ.'));items.forEach(txt=>{const label=el('label','yoga-prep-item'),field=el('input');field.type='checkbox';field.checked=false;field.onchange=update;checks.push(field);label.append(field,el('span','',txt));panel.append(label)});panel.append(count);update();root.append(panel)}
-function voicePanel(root){const panel=el('div','panel yoga-voice'),status=el('p','mini muted','Озвучення доступне лише за наявності локального українського голосу на пристрої.'),text='Обери комфортне положення або залишайся як є. Якщо хочеш, подивись на нейтральний предмет і поміть його форму чи колір. Дихай природно, не змінюючи ритму. Не потрібно заплющувати очі або досягати особливого стану. Якщо некомфортно, припини або пропусти практику. Можна завершити у будь-який момент.';status.setAttribute('role','status');const play=makeButton('Прослухати українською',()=>{stopVoice();const synth=window.speechSynthesis,Utterance=window.SpeechSynthesisUtterance;try{const voice=synth?.getVoices?.().find(v=>v.localService===true&&/^uk(?:[-_]|$)/i.test(v.lang));if(!voice||!Utterance){status.textContent='Локальний український голос недоступний. Скористайся текстом нижче.';return}const u=new Utterance(text);u.voice=voice;u.lang=voice.lang;u.rate=.9;const run={done:msg=>{status.textContent=msg}};voiceRun=run;u.onend=()=>{if(voiceRun===run){voiceRun=null;run.done('Озвучення завершено.')}};u.onerror=()=>{if(voiceRun===run){voiceRun=null;run.done('Озвучення недоступне. Скористайся текстом.')}};synth.speak(u);status.textContent='Озвучення розпочато.'}catch{voiceRun=null;status.textContent='Озвучення недоступне. Скористайся текстом.'}});panel.append(el('h4','','Голосовий супровід'),el('p','',text),play,makeButton('Зупинити озвучення',()=>{stopVoice();status.textContent='Озвучення зупинено.'}),status);root.append(panel)}
 
 api.register({
   "key": "yoga",
@@ -308,7 +353,7 @@ api.register({
     {
       "title": "Початківець",
       "time": "25–35 хв",
-      "description": "Вступ, основна теорія, атлас, підготовка та ситуації безпеки, перші три завдання, конспект і базовий тест. Рух і голосова практика необов’язкові."
+      "description": "Вступ, основна теорія, атлас, підготовка та ситуації безпеки, перші три завдання, конспект і базовий тест. Рух та музичний супровід необов’язкові."
     },
     {
       "title": "Дослідник",
@@ -317,7 +362,7 @@ api.register({
     }
   ],
   "route": "Обери навчальний маршрут. Усі матеріали доступні незалежно від вибору.",
-  "labHint": "Основний маршрут: підготовка та ситуації безпеки. Голосова практика й аналіз тверджень за бажанням.",
+  "labHint": "Основний маршрут: підготовка та ситуації безпеки. Музика, практика уваги й аналіз тверджень за бажанням.",
   "theory": [
     [
       "1. Що означає «йога»",
@@ -926,7 +971,7 @@ api.register({
       ]
     }
   ],
-  "editorial": "80",
+  "editorial": "81",
   "atlasLink": "#originals/atlas/yoga",
   "safetyNotice": "Практика необов’язкова. Не форсуй рух або дихання. При різкому болю, запамороченні, онімінні чи незвичній задишці зупинись. За сильних або стійких симптомів звернись по медичну допомогу. Гострий біль у грудях, непритомність або виражена задишка потребують невідкладної допомоги. За вагітності, травм або інших обмежень узгодь фізичну практику з фахівцем. Можна пройти всі навчальні блоки без виконання вправ.",
   "stageNames": [
