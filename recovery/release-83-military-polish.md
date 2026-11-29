@@ -1,0 +1,3 @@
+# Release 83 · Civilian technological literacy polish
+
+Expanded eight theory sections with civilian examples, humanitarian-law history, source metadata and uncertainty. Added historical IHL timeline, fictional bibliographic passport and headline-editing exercise. Improved several quiz distractors, nine practice tasks, six cases, 17 glossary entries, 12 official references. Replaced DSNS contact page with verified suspicious-object guidance. No operational techniques, identification, performance data or real-world tracking. Existing lesson version 1.0, no DB changes. Targeted mock DOM and syntax passed; full browser regression pending.
