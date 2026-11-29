@@ -562,3 +562,23 @@ begin
  execute replace(d,'(8,3500),(9,6000),(10,10000)','(8,2800),(9,3400),(10,3750)');
 end $rank$;
 commit;
+
+-- Release 57: current-version exam metadata and verified grades, no question keys
+begin;
+create function academy_private.beyond_exam_status() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=academy_private.beyond_exam_actor(); result jsonb;
+begin
+ select coalesce(jsonb_agg(jsonb_build_object(
+ 'course_key',c.course_key,'exam_key',c.exam_key,'version',c.version,'enabled',c.enabled,
+ 'scope',c.scope,'pass',c.pass,'published_count',(select count(*) from unnest(c.scope) k where exists(select 1 from academy_private.beyond_published_units p where p.course_key=c.course_key and p.unit_key=k)),
+ 'study_count',(select count(*) from unnest(c.scope) k where not exists(select 1 from unnest(array['translation','outline','science','lab','basic']) stage where not coalesce((select case when stage='basic' then true else e.marked end from public.academy_beyond_events e where e.user_id=u and e.course_key=c.course_key and e.unit_key=k and e.kind=stage order by e.legacy asc,e.seq desc limit 1),false))),
+ 'bank_ready',jsonb_array_length(c.questions)>0,
+ 'verified',(select jsonb_build_object('score',a.score,'passed',a.passed,'submitted_at',a.submitted_at,'attempt_id',a.attempt_id) from public.academy_beyond_exam_attempts a where a.user_id=u and a.course_key=c.course_key and a.exam_key=c.exam_key and a.version=c.version and a.submitted_at is not null order by a.passed desc,a.submitted_at desc,a.attempt_id limit 1)
+ ) order by c.course_key,c.exam_key),'[]'::jsonb) into result
+ from (select distinct on(course_key,exam_key) * from academy_private.beyond_exam_configs order by course_key,exam_key,enabled desc,version desc) c;
+ return result;
+end $$;
+create function public.academy_beyond_exam_status() returns jsonb language sql stable security invoker set search_path='' as $$ select academy_private.beyond_exam_status() $$;
+revoke all on function academy_private.beyond_exam_status(),public.academy_beyond_exam_status() from public,anon,authenticated;
+grant execute on function academy_private.beyond_exam_status(),public.academy_beyond_exam_status() to authenticated;
+commit;

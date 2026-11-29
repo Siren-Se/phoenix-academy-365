@@ -46,5 +46,5 @@ let rows=[],last=0;while(true){const {data:page,error}=await q.db.from('academy_
 const ids=new Set(rows.map(e=>e.event_id));const remaining=q.pending.filter(e=>!ids.has(e.event_id));q.remote=rows;q.pending=remaining;q.synced=true;q.error=sent.some(e=>!ids.has(e.event_id));if(!cloudPersist(q))q.error=true;data=combine(q.remote,q.pending);refresh();q.onUpdate?.();return !q.error
 }catch{if(live()){q.error=true;refresh()}return false}finally{if(live()){q.busy=false;if(q.again){q.again=false;void sync()}}}}
 
-window.PhoenixBeyondProgress={connect,sync,cloudActive:()=>!!cloud,pendingCount:()=>cloud?.pending.length||0,cloudLabel,combine,select,clear,get,mark,score,tracker,stats,courseStats,courseMeter,unitPanel,stageControl,active:()=>!!owner,healthy:()=>healthy,snapshot:()=>JSON.parse(JSON.stringify(data))};
+window.PhoenixBeyondProgress={watch,connect,sync,cloudActive:()=>!!cloud,pendingCount:()=>cloud?.pending.length||0,cloudLabel,combine,select,clear,get,mark,score,tracker,stats,courseStats,courseMeter,unitPanel,stageControl,active:()=>!!owner,healthy:()=>healthy,snapshot:()=>JSON.parse(JSON.stringify(data))};
 })();
