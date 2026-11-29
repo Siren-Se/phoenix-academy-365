@@ -6,9 +6,9 @@ const validKey=k=>typeof k==='string'&&k.split('/').length===2&&k.split('/').eve
 const validMark=m=>m&&slug.test(m.chapter||'')&&slug.test(m.version||'')&&Number.isFinite(m.ratio)&&m.ratio>=0&&m.ratio<=1&&Number.isFinite(m.at)&&m.at>=0;
 const registry=new Map();let scope=null,marks={},prefs={size:18,spacing:1.65},available=true,epoch=0;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-function select(s){scope=validScope(s)?s:null;epoch++;marks={};prefs={size:18,spacing:1.65};available=true;if(!scope)return;try{const raw=JSON.parse(localStorage.getItem(prefix+scope)||'{}');for(const [k,m] of Object.entries(raw.marks||{}))if(validKey(k)&&validMark(m))marks[k]=m;const p=raw.prefs||{};if([16,18,20,22,24].includes(p.size))prefs.size=p.size;if([1.4,1.65,1.9].includes(p.spacing))prefs.spacing=p.spacing}catch{available=false}}
+function select(s){exitFocus();scope=validScope(s)?s:null;epoch++;marks={};prefs={size:18,spacing:1.65};available=true;if(!scope)return;try{const raw=JSON.parse(localStorage.getItem(prefix+scope)||'{}');for(const [k,m] of Object.entries(raw.marks||{}))if(validKey(k)&&validMark(m))marks[k]=m;const p=raw.prefs||{};if([16,18,20,22,24].includes(p.size))prefs.size=p.size;if([1.4,1.65,1.9].includes(p.spacing))prefs.spacing=p.spacing}catch{available=false}}
 function persist(){if(!scope)return false;try{localStorage.setItem(prefix+scope,JSON.stringify({marks,prefs}));available=true;return true}catch{available=false;return false}}
-function clear(s=scope){if(!validScope(s))return false;if(s===scope){marks={};prefs={size:18,spacing:1.65};epoch++}try{localStorage.removeItem(prefix+s);return true}catch{return false}}
+function clear(s=scope){if(!validScope(s))return false;if(s===scope){exitFocus();marks={};prefs={size:18,spacing:1.65};epoch++}try{localStorage.removeItem(prefix+s);return true}catch{return false}}
 function get(k){return marks[k]?{...marks[k]}:null}
 function save(k,m){if(!scope||!validKey(k)||!validMark(m))return false;marks[k]={...m};return persist()}
 function settings(p){if(!scope)return false;if([16,18,20,22,24].includes(p.size))prefs.size=p.size;if([1.4,1.65,1.9].includes(p.spacing))prefs.spacing=p.spacing;return persist()}
