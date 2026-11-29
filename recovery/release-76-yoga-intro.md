@@ -1,0 +1,3 @@
+# Release 76 · Yoga course introduction
+
+Registers 10 modules / 30 planned lessons, publishes yoga/history/intro version 1.0. Two study routes, 8 theory sections, 8-term interactive map, 3 safety scenarios, optional natural attention observation, 5 practice tasks, 15 quiz questions, 3 open tasks, 7 sources. No medical assessment, prescriptions, advanced poses or breath holds. Yoga content is independent of astronomy. Existing author progress keys and architecture preserved. Server allowlist requires yoga/history/intro v1.0. Syntax and mock activity tests passed; browser acceptance pending. No changes to other education branches.
