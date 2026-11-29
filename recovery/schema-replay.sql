@@ -1,5 +1,5 @@
 -- PHOENIX Academy: structural recovery reference, 29 November 2026.
--- Derived from all 16 recorded migrations through release 60; not a full database backup.
+-- Derived from all 17 recorded migrations through release 61; not a full database backup.
 -- DO NOT RUN against the live database. Requires a fresh isolated Supabase project.
 -- No user records, owner assignment, assessment keys or credentials included.
 -- Review and test before using. Restore private data separately.
@@ -637,4 +637,65 @@ alter table public.academy_beyond_events add constraint beyond_event_shape check
 );
 grant insert(score_total) on public.academy_beyond_events to authenticated;
 comment on column public.academy_beyond_events.score_total is 'Maximum points for a self-reported practice format. NULL preserves legacy basic 10 and advanced 5. Not a verified exam grade.';
+commit;
+
+-- Release 61: owner-only aggregate course statistics
+begin;
+create function academy_private.dashboard_beyond() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare base jsonb; extra jsonb;
+begin
+ base:=academy_private.dashboard_extended();
+ if base is null then return null;end if;
+ with published as (select course_key,unit_key from academy_private.beyond_published_units),
+ events as (select e.* from public.academy_beyond_events e join published p using(course_key,unit_key)),
+ marks as (select distinct on(user_id,course_key,unit_key,kind) user_id,course_key,unit_key,kind,marked from events where kind in ('translation','outline','science','lab') order by user_id,course_key,unit_key,kind,legacy asc,seq desc),
+ practice as (select * from events where kind in ('basic','advanced')),
+ people_units as (select user_id,course_key,unit_key from marks where marked union select user_id,course_key,unit_key from practice),
+ stages as (select user_id,course_key,unit_key,kind from marks where marked union select user_id,course_key,unit_key,'basic' from practice where kind='basic'),
+ completed as (select user_id,course_key,unit_key from stages group by 1,2,3 having count(*)=5),
+ exams as (select a.* from public.academy_beyond_exam_attempts a join academy_private.beyond_exam_configs c using(course_key,exam_key,version)),
+ course_keys as (select course_key from published union select course_key from academy_private.beyond_exam_configs),
+ participants as (select user_id,course_key from people_units union select s.user_id,s.course_key from public.academy_course_study s join course_keys c using(course_key) where s.source_read or s.note<>'' union select user_id,course_key from exams),
+ latest_practice as (select distinct on(user_id,course_key,unit_key,kind) user_id,course_key,unit_key,kind,last_score,coalesce(score_total,case when kind='basic' then 10 else 5 end) as total from practice order by user_id,course_key,unit_key,kind,legacy asc,seq desc),
+ practice_users as (select user_id,avg(last_score*100.0/total) as pct from latest_practice where kind='basic' group by user_id),
+ unit_stats as (select p.course_key,p.unit_key,
+ (select count(*) from people_units x where x.course_key=p.course_key and x.unit_key=p.unit_key) learners,
+ (select count(*) from completed x where x.course_key=p.course_key and x.unit_key=p.unit_key) completed,
+ (select count(*) from stages x where x.course_key=p.course_key and x.unit_key=p.unit_key) stages,
+ (select coalesce(sum(attempts),0) from practice x where x.course_key=p.course_key and x.unit_key=p.unit_key) practice_attempts,
+ (select case when count(*)>=5 then round(avg(last_score*100.0/total),1) else null end from latest_practice x where x.course_key=p.course_key and x.unit_key=p.unit_key and x.kind='basic') basic_average_pct
+ from published p),
+ course_stats as (select c.course_key,
+ (select count(*) from published p where p.course_key=c.course_key) published_units,
+ (select count(*) from participants x where x.course_key=c.course_key) learners,
+ (select count(*) from completed x where x.course_key=c.course_key) completed_units,
+ (select count(*) from stages x where x.course_key=c.course_key) completed_stages,
+ (select coalesce(sum(attempts),0) from practice x where x.course_key=c.course_key) practice_attempts,
+ (select count(*) from exams x where x.course_key=c.course_key) exam_started,
+ (select count(*) from exams x where x.course_key=c.course_key and x.submitted_at is not null) exam_submitted,
+ (select count(*) from exams x where x.course_key=c.course_key and x.passed) exam_passed
+ from course_keys c)
+ select jsonb_build_object(
+ 'learners',(select count(distinct user_id) from participants),
+ 'enrollments',(select count(*) from participants),
+ 'published_units',(select count(*) from published),
+ 'completed_units',(select count(*) from completed),
+ 'completed_stages',(select count(*) from stages),
+ 'stage_counts',(select coalesce(jsonb_object_agg(kind,n),'{}'::jsonb) from (select kind,count(*) n from stages group by kind) s),
+ 'practice_attempts',(select coalesce(sum(attempts),0) from practice),
+ 'practice_learners',(select count(distinct user_id) from practice),
+ 'basic_average_pct',(select case when count(*)>=5 then round(avg(pct),1) else null end from practice_users),
+ 'exam_started',(select count(*) from exams),
+ 'exam_submitted',(select count(*) from exams where submitted_at is not null),
+ 'exam_passed',(select count(*) from exams where passed),
+ 'exam_expired',(select count(*) from exams where submitted_at is null and expires_at<=now()),
+ 'exam_enabled',(select count(*) from academy_private.beyond_exam_configs where enabled),
+ 'courses',(select coalesce(jsonb_agg(to_jsonb(c) order by course_key),'[]'::jsonb) from course_stats c),
+ 'units',(select coalesce(jsonb_agg(to_jsonb(u) order by learners desc,course_key,unit_key),'[]'::jsonb) from unit_stats u)
+ ) into extra;
+ return base||jsonb_build_object('beyond',extra);
+end $$;
+create function public.academy_owner_dashboard_v3() returns jsonb language sql stable security invoker set search_path='' as $$ select academy_private.dashboard_beyond() $$;
+revoke all on function academy_private.dashboard_beyond(),public.academy_owner_dashboard_v3() from public,anon,authenticated;
+grant execute on function academy_private.dashboard_beyond(),public.academy_owner_dashboard_v3() to authenticated;
 commit;

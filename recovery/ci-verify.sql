@@ -44,3 +44,17 @@ select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 insert into public.academy_beyond_events(user_id,event_id,course_key,unit_key,kind,last_score,best_score,attempts,score_total) values(auth.uid(),gen_random_uuid(),'synthetic','unit','basic',12,12,1,12);
 do $$ begin begin insert into public.academy_beyond_events(user_id,event_id,course_key,unit_key,kind,last_score,best_score,attempts,score_total) values(auth.uid(),gen_random_uuid(),'synthetic','unit','basic',13,13,1,12);raise exception 'Invalid score accepted';exception when check_violation then null;end;end $$;
 rollback;
+
+-- Release 61: owner-only aggregate endpoint, no additional table privileges.
+begin;
+insert into auth.users(id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+insert into auth.sessions(id,user_id) values('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('22222222-2222-4222-8222-222222222222','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+insert into academy_private.owners(user_id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","session_id":"11111111-1111-4111-8111-111111111111","role":"authenticated"}',true);
+do $$ declare b jsonb;begin b:=public.academy_owner_dashboard_v3()->'beyond';if b is null or (b->>'published_units')::int<>1 or b->'basic_average_pct'<>'null'::jsonb then raise exception 'Bad owner aggregate';end if;end $$;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","session_id":"22222222-2222-4222-8222-222222222222","role":"authenticated"}',true);
+do $$ begin if public.academy_owner_dashboard_v3() is not null then raise exception 'Nonowner aggregate';end if;end $$;
+rollback;
