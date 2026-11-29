@@ -1,0 +1,3 @@
+# Release 85 · Historical engineering and classification literacy
+
+Added conceptual classification axes (civilian examples), a four-record historical gallery linking LOC, Smithsonian, Computer History Museum and NASA, 24 bilingual term entries, revised questions and irregular answer positions. Original abstract symbols only: archive image downloads/rights could not all be verified, so the original collections are linked instead of embedding photos. Historical dates verified against public museum and agency pages. No tactical, weapon construction, recognition or operational content. Existing lesson version 1.0 retained; no Supabase changes. Targeted mock DOM and syntax passed; full browser regression pending.
