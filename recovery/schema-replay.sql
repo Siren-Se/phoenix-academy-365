@@ -551,3 +551,14 @@ select jsonb_build_object('exported_at',now(),
 'reports',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by created_at),'[]'::jsonb) from public.academy_reports t where user_id=auth.uid()))
 $$;
 commit;
+
+-- Release 56: reachable rank thresholds, preserve XP and grants
+begin;
+do $rank$
+declare d text;
+begin
+ select pg_get_functiondef('academy_private.dashboard_extended()'::regprocedure) into d;
+ if position('(8,3500),(9,6000),(10,10000)' in d)=0 then raise exception 'Unexpected rank definition';end if;
+ execute replace(d,'(8,3500),(9,6000),(10,10000)','(8,2800),(9,3400),(10,3750)');
+end $rank$;
+commit;
