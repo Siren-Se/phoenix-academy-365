@@ -340,9 +340,9 @@
       "Сходи відстаней."
     ],
     [
-      "ESA Kids · The Universe",
-      "https://www.esa.int/kids/en/learn/Our_Universe/Story_of_the_Universe/The_Universe",
-      "Оцінка розміру спостережуваного Всесвіту."
+      "NASA · The Observable Universe",
+      "https://science.nasa.gov/image-article/apod-2025-november-23-the-observable-universe/",
+      "Огляд масштабів спостережуваного Всесвіту та меж електромагнітних спостережень."
     ],
     [
       "NASA · Webb FAQs",

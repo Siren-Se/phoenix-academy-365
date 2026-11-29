@@ -2,7 +2,7 @@ name: PHOENIX public source availability audit
 on:
   push:
     branches: [main]
-    paths: ['tests/check-public-sources.py', '.github/workflows/source-audit.yml']
+    paths: ['tests/check-public-sources.py', 'tests/source-inventory.cjs', '.github/workflows/source-audit.yml']
   workflow_dispatch:
 permissions:
   contents: read
