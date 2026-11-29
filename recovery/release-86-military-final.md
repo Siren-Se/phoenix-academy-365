@@ -1,0 +1,3 @@
+# Release 86 · Final editorial pass, military 1.1
+
+Shortened repetitive theory; reader collapses supplementary atlas, cases, tasks and final case, research opens them. Section source links, searchable bilingual glossary, four-part fictional capstone, opt-in archive photos (LOC first flight verified image; ENIAC and Sojourner credited sources verified but image requests returned cache miss, fallback links). Telegraph retains original link. No new lessons or DB changes; lesson version 1.0. Targeted mock DOM, syntax, route fold/search/photo fallback tests passed. Full browser regression, real device and expert review pending.
