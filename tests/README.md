@@ -16,3 +16,8 @@ Workflow `.github/workflows/test.yml` виконує тести на push до m
 ## Межі автоматизації
 
 Поточний GitHub Pages не переналаштовано. Звичайний push до main може запустити публікацію паралельно з тестами. Щоб зробити перевірку обов'язковою до публікації, потрібні захищена гілка з обов'язковими статусами або окремий workflow розгортання після успішних тестів. Не перемикати налаштування Pages без перевірки маршруту авторизації.
+
+
+## Public references
+
+`node tests/source-inventory.cjs` lists distinct public HTTPS candidates; `--summary` is also run on CI. This is an offline inventory, not a network availability or source-quality test. It excludes donation, auth and API endpoints and may contain base URLs. Review individual destinations separately. Catalog route checks cover registered modules and university unit slugs; mobile checks include keyboard bypass navigation.
