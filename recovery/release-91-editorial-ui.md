@@ -1,0 +1,3 @@
+# Release 91 · Clearer publication status and no duplicate unit progress
+
+Home counts for all three programs are calculated from their registries; replace outdated copy implying all Ukrainian university materials are future. Remove the duplicate unit progress meter from the Beyond summary (the header meter remains across all stages). Clarify that the two Yale exam entries are official source exam materials, not active PHOENIX exams. Remove the isolated day-one MBTI quiz best score from the general profile; results remain in lesson and attempt history, no data removed. Add regression assertions and browser checks for current home counts. No course content, grade, or database changes. Broader editorial and factual review remains pending.
