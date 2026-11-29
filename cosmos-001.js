@@ -338,7 +338,7 @@
     ],
     [
       "ESA Kids · The Universe",
-      "https://kids.esa.int/pl/the_universe/",
+      "https://kids.esa.int/the_universe/",
       "Оцінка розміру спостережуваного Всесвіту."
     ],
     [
@@ -722,11 +722,11 @@
       "section": 5,
       "title": "Hubble Ultra Deep Field",
       "kind": "photo",
-      "url": "https://science.nasa.gov/wp-content/uploads/2023/03/careers-science-jpg.webp",
+      "url": "https://cdn.esahubble.org/archives/images/screen/heic0406a.jpg",
       "source": "https://science.nasa.gov/image-detail/hubble-sees-galaxies-galore/",
       "description": "Наукове композитне зображення: приблизно 10 тисяч галактик. Різні об’єкти показують випромінювання з різних епох.",
       "credit": "NASA, ESA, S. Beckwith and the HUDF Team (STScI), and B. Mobasher (STScI)",
-      "size": "≈ 11,4 МБ"
+      "size": "≈ 306 КБ"
     },
     {
       "section": 5,
@@ -742,12 +742,12 @@
       "section": 5,
       "title": "Скупчення галактик MACS 0416",
       "kind": "photo",
-      "url": "https://assets.science.nasa.gov/dynamicimage/assets/science/missions/webb/science/2023/11/STScI-01HDHAVM4K4220Z79YTMP1K7VM.png?crop=faces%2Cfocalpoint&fit=clip&h=4133&w=4457",
+      "url": "https://cdn.esahubble.org/archives/images/screen/heic2310a.jpg",
       "source": "https://science.nasa.gov/asset/webb/macs-0416-hubble-acs-and-wfc3-webb-nircam-image/",
       "description": "Композит даних Hubble та Webb, кольори відповідають різним діапазонам спостереження. Це не звичайна фотографія у природних кольорах.",
       "credit": "NASA, ESA, CSA, STScI, Jose Diego (IFCA), Jordan D’Silva (UWA), Anton Koekemoer (STScI), Jake Summers (ASU), Rogier Windhorst (ASU), Haojing Yan (University of Missouri); Image Processing: Joseph DePasquale (STScI)",
-      "size": "до 34,61 МБ"
+      "size": "≈ 269 КБ"
     }
   ],
-  "editorial": "73"
+  "editorial": "90"
 });})();
