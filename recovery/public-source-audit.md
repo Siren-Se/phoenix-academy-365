@@ -1,0 +1,3 @@
+# Public source availability audit
+
+One-time HTTP audit of the offline inventory, manually rerunnable from Actions. No sign-in, cookies, response bodies, production database queries, donation URL or API calls. HTTPS only; redirects are validated, timeouts and per-host concurrency bounded. Status 404/410 is a candidate for manual review, not an automatic deletion; 401/403/429 and network errors do not establish broken links. Successful HTTP responses do not certify the text, licensing, image accuracy or browser access. The report contains public original URLs and classifications only. No automatic edits based on status codes. The workflow does not run on every lesson publication; rerun explicitly as needed.
