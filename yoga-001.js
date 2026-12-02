@@ -337,6 +337,7 @@ api.register({
     "Зрозумілий план без примусу чи змагання"
   ]
 });api.registerLesson('yoga','history','intro',{
+shuffleQuiz:true,
   "version": "1.0",
   "title": "Що таке йога: історія, філософія та безпечний початок",
   "minutes": [
