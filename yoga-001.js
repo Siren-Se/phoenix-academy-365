@@ -19,7 +19,7 @@ function requestPlayback(run){try{const session=window.navigator?.audioSession;i
 function restorePlayback(run){try{if(run.audioSession?.type==='playback'&&typeof run.previousAudioType==='string')run.audioSession.type=run.previousAudioType}catch{}}
 function finishMusic(run,message){if(musicRun!==run)return;musicRun=null;run.closed=true;run.ctx.onstatechange=null;try{const result=run.ctx.close();result?.catch?.(()=>{})}catch{}restorePlayback(run);run.done(message)}
 function stopMusic(){if(musicRun)finishMusic(musicRun,'Музику зупинено.')}
-window.PhoenixYogaMusic={stop:stopMusic};
+window.PhoenixYogaMusic={stop:stopMusic,render:musicPanel};
 if(window.addEventListener){window.addEventListener('hashchange',stopMusic);window.addEventListener('pagehide',stopMusic)}
 if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMusic()});
 const harmony=[
