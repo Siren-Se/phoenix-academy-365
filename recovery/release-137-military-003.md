@@ -1,0 +1,3 @@
+# Military 1.3 · Civilian history museum
+
+Eight stories, three recaps, five exhibits and four stations, 14 glossary terms, eight tasks, ten quiz questions and ten verified-source links. Historical standards, postwar rehabilitation, access to scientific data, Web, humanitarian principles and digital responsibility. Avoid operational detail, real military data and repetition of 1.1 chronology or 1.2 report arithmetic. All scenarios fictional and civilian. Separate lesson test passed. Full CI pending; 137 catalog rehearsal adds two unpublished lessons only. No live database or site changes. Module capstone remains planned.
