@@ -1,0 +1,1 @@
+do $$ begin if not exists(select 1 from academy_private.exam_keys where lesson_id=8 and answer_key=ARRAY[1,2,0,3,1,2,0,3,1,2]::smallint[] and option_counts=ARRAY[4,4,4,4,4,4,4,4,4,4]::smallint[]) then raise exception 'Day 8 assessment contract mismatch';end if;end $$;
