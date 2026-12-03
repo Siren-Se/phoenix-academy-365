@@ -1,0 +1,3 @@
+# Stage 2 user journey audit
+
+Stage 1 completed 61/61, 8/8 browser scenarios, Cosmos and structural recovery. Add dedicated browser journeys: guest note/favorite reload, download and clear with cancellation, locked practice, analytics consent; synthetic auth, signout/relogin, owner/learner roles, account note isolation, retry and failed account load; real Chromium public service worker offline and reconnect. Clarify old privacy copy about learning vs traffic analytics without changing telemetry behavior. No actual user data, credential, live auth or DB writes. Browser results required; synthetic account fixture is not Telegram verification.

@@ -21,3 +21,6 @@ Workflow `.github/workflows/test.yml` виконує тести на push до m
 ## Public references
 
 `node tests/source-inventory.cjs` lists distinct public HTTPS candidates; `--summary` is also run on CI. This is an offline inventory, not a network availability or source-quality test. It excludes donation, auth and API endpoints and may contain base URLs. Review individual destinations separately. Catalog route checks cover registered modules and university unit slugs; mobile checks include keyboard bypass navigation.
+
+## User journey checks
+`node tests/user-journeys.cjs` runs Chromium/WebKit guest, synthetic auth/account isolation and owner dashboard tests, plus Chromium service-worker offline/reconnect. The fixture replaces the Supabase import in test browsers and never reaches production or Telegram. Synthetic owner statistics do not establish live totals or real OAuth correctness. Existing cloud tests exercise isolated simulated devices. Real Telegram authentication and live multi-device acceptance still require a test account and manual confirmation.
