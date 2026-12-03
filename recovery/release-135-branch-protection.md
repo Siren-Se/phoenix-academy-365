@@ -1,0 +1,5 @@
+# Branch protection preparation — 2026-12-03
+
+Previous candidate 17622bd passed all five workflows. Main is public, unprotected. Remove PR path filters from mobile, user journeys and structural recovery so required checks are always triggered on PRs to main; retain push filters. No repository settings changed. Owner should add classic rule for main, require PR and status checks from GitHub Actions: Academy regression; Chromium and WebKit responsive checks; Guest, synthetic accounts and offline journeys; Isolated schema replay; cosmos. Require current base; prohibit force pushes/deletion and bypass. For single owner, no mandatory independent approvals unless another reviewer available. Do not enable merge queue without merge_group triggers. Verify new CI before merging. Real encrypted database backup and actual Telegram acceptance remain outstanding. No production writes.
+
+References: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule and https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks

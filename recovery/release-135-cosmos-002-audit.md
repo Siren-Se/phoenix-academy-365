@@ -1,0 +1,3 @@
+# Cosmos 1.2 editorial audit
+
+Expanded physics, three conceptual diagrams, seven epochs and ordering exercise, comparison of distances, density/volume/temperature, prediction and reset, eight practice tasks, 12 glossary entries, shuffled 10-question quiz and 10 source pages. Stable version 1.0 (not published), eight stages and previous materials unchanged. Standalone mock-DOM test passed in memory. Earlier PR regression and mobile runs failed at obsolete home-page assertions before reaching the lesson. Do not certify full platform or real browser until verified. Draft only; no database changes.

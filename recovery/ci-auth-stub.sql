@@ -9,3 +9,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $$;
 grant usage on schema auth to anon,authenticated;
 grant execute on function auth.uid(),auth.jwt() to anon,authenticated;
+
+-- TEST ONLY: Supabase pgcrypto schema used by analytics token hashing.
+create schema extensions;
+create extension if not exists pgcrypto with schema extensions;

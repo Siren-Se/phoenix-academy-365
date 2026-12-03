@@ -1,0 +1,3 @@
+# Cosmos 1.2 · review candidate
+
+New Ukrainian lesson, eight discovery cards, optional advanced route, five-epoch timeline, expansion simulator with movable observer and explicit model limits, five exercises, ten questions, two games and seven public references. Leaves evidence analysis for 1.3; does not repeat scale/distance methods. Stable key cosmos/birth/big-bang, version 1.0. Existing lessons and learner records unchanged; no database migration. Release 135 offline snapshot, new regression coverage. Review before production; full browser/CI and cloud synchronization not independently certified. Corrected stale publication-count assertions for already registered yoga lessons.

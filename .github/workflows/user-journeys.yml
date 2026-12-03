@@ -1,0 +1,25 @@
+name: PHOENIX user journey checks
+on:
+  push:
+    branches: [main]
+    paths: ['*.html', '*.js', 'tests/user-journeys.cjs', 'tests/fixtures/**', '.github/workflows/user-journeys.yml']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile:
+    name: Guest, synthetic accounts and offline journeys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned Playwright
+        run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - name: Install browser engines
+        run: npx playwright install --with-deps chromium webkit
+      - name: Run isolated user journeys
+        run: node tests/user-journeys.cjs
