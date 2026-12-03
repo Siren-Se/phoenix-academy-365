@@ -5,7 +5,6 @@ on:
     paths: ['*.html', '*.js', 'tests/user-journeys.cjs', 'tests/fixtures/**', '.github/workflows/user-journeys.yml']
   pull_request:
     branches: [main]
-    paths: ['*.html', '*.js', 'tests/user-journeys.cjs', 'tests/fixtures/**', '.github/workflows/user-journeys.yml']
   workflow_dispatch:
 permissions:
   contents: read
