@@ -13,6 +13,7 @@ for(const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)){
 for(const p of ['manifest.webmanifest','sw.js'])files[p]=read(p);
 const result=runChecks(files,console.log);
 console.log(JSON.stringify(result));
-require('./original-storage.cjs').checkOriginalStorage(files['original-progress.js']);
+if(result.failures?.length)process.exitCode=1;
+try{require('./original-storage.cjs').checkOriginalStorage(files['original-progress.js']);console.log('PASS Original storage suite')}catch(e){console.error('FAIL Original storage suite',e);process.exitCode=1}
 
-Promise.all([require('./pwa.cjs').checkWorker(files),require('./beyond-cloud.cjs').checkCloud(files['beyond-progress.js'])]).catch(e=>{console.error(e);process.exitCode=1});
+Promise.allSettled([Promise.resolve().then(()=>require('./pwa.cjs').checkWorker(files)),Promise.resolve().then(()=>require('./beyond-cloud.cjs').checkCloud(files['beyond-progress.js']))]).then(results=>{results.forEach((r,i)=>{const name=['PWA worker suite','Beyond cloud suite'][i];if(r.status==='fulfilled')console.log('PASS '+name);else{console.error('FAIL '+name,r.reason);process.exitCode=1}})});

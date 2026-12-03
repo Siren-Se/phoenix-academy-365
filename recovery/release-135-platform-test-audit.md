@@ -1,0 +1,3 @@
+# Platform test audit · release candidate 135
+
+Keep production unchanged. Previous PR runs passed Cosmos 1.2 and structural recovery; full regression exposed old practice tests missing the seven-day access gate, browser checks exposed a closed lesson-stage menu. Update test fixtures without removing real gate. Test all 128 completion patterns with both locked/unlocked account states, unpublished day and locked direct route. Open disclosure menus in browser scenarios. Collect failures rather than stopping after the first test; run storage, PWA and cloud suites separately; retain nonzero exit on any failure. Browser scenarios continue across viewport failures. Full CI required; no production DB writes.
