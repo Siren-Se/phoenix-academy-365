@@ -18,3 +18,4 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/cosmos-002.cjs
+      - run: node tests/cosmos-003.cjs
