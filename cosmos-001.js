@@ -764,5 +764,194 @@
       "size": "≈ 269 КБ"
     }
   ],
-  "editorial": "100"
+  "editorial": "100",
+  "storyMode": true,
+  "subtitle": "Експедиція · Космічний картограф",
+  "storyChapters": [
+    {
+      "title": "Міряємо невимірне",
+      "start": 0,
+      "end": 3
+    },
+    {
+      "title": "Координати і сигнали",
+      "start": 3,
+      "end": 6
+    },
+    {
+      "title": "Відстань, яку треба довести",
+      "start": 6,
+      "end": 8
+    }
+  ],
+  "storyCards": [
+    {
+      "scene": "Твоя карта Сонячної системи має вміститися на столі.",
+      "question": "Чому діаметр планети й відстань до неї не можна довільно намалювати в одному масштабі?",
+      "answer": "Один масштаб має однаково змінювати всі довжини. Інакше схема потребує пояснення.",
+      "insight": "Спочатку обери, що саме вимірюєш.",
+      "symbol": "◎"
+    },
+    {
+      "scene": "Радіосигнал відбився від невідомого об’єкта та повернувся.",
+      "question": "Чому час відлуння треба поділити навпіл?",
+      "answer": "Сигнал пройшов відстань до об’єкта і назад.",
+      "insight": "Один шлях — половина часу відлуння.",
+      "symbol": "↔"
+    },
+    {
+      "scene": "На етикетці карти написано «світловий рік».",
+      "question": "Чи можна цю величину виразити в кілометрах?",
+      "answer": "Так. Це довжина шляху світла за визначений рік.",
+      "insight": "Перевіряй одиниці, а не назву.",
+      "symbol": "✧"
+    },
+    {
+      "scene": "Два телескопічні кадри показують різне положення близької зорі відносно тла.",
+      "question": "Що допомагає визначити відстань?",
+      "answer": "Відомий базис і малий кут паралаксу.",
+      "insight": "Геометрія дозволяє вимірювати без подорожі.",
+      "symbol": "△"
+    },
+    {
+      "scene": "Ти готуєш космічну адресу Землі.",
+      "question": "Чи діаметр галактики є відстанню до кожної її зорі?",
+      "answer": "Ні. Розмір системи та відстань до конкретного об’єкта — різні величини.",
+      "insight": "Адреса описує вкладені структури.",
+      "symbol": "✦"
+    },
+    {
+      "scene": "Два зображення галактик надійшли сьогодні.",
+      "question": "Чи означає це, що вони показують одну епоху?",
+      "answer": "Ні. Світло могло подорожувати різний час.",
+      "insight": "Одночасне отримання не означає одночасне випромінювання.",
+      "symbol": "◉"
+    },
+    {
+      "scene": "У заголовку новини вік Всесвіту прирівняли до його сучасного радіуса.",
+      "question": "Яке припущення приховано в такому висновку?",
+      "answer": "Незмінна статична відстань протягом польоту світла.",
+      "insight": "У космології визначення відстані важливе.",
+      "symbol": "?"
+    },
+    {
+      "scene": "Одна зоря здається тьмянішою за іншу.",
+      "question": "Чи достатньо цього для оцінки відстані?",
+      "answer": "Ні. Потрібні відомості про світність, поглинання й калібрування.",
+      "insight": "Незалежний метод потребує незалежних даних.",
+      "symbol": "✓"
+    }
+  ],
+  "sectionSources": [
+    [
+      [
+        "IAU · Резолюції 2012 B2 та 2015 B2",
+        "https://www.iau.org/Iau/Iau/Publications/List-of-Resolutions.aspx"
+      ],
+      [
+        "NASA Science · Chapter 1: The Solar System",
+        "https://science.nasa.gov/learn/basics-of-space-flight/chapter1-1/"
+      ],
+      [
+        "OpenStax Astronomy 2e · 1.4 Numbers in Astronomy",
+        "https://openstax.org/books/astronomy-2e/pages/1-4-numbers-in-astronomy"
+      ]
+    ],
+    [
+      [
+        "OpenStax Astronomy 2e · 1.5 Consequences of Light Travel Time",
+        "https://openstax.org/books/astronomy-2e/pages/1-5-consequences-of-light-travel-time"
+      ]
+    ],
+    [
+      [
+        "NASA Science · What is a light-year?",
+        "https://science.nasa.gov/exoplanets/what-is-a-light-year/"
+      ],
+      [
+        "OpenStax Astronomy 2e · 1.4 Numbers in Astronomy",
+        "https://openstax.org/books/astronomy-2e/pages/1-4-numbers-in-astronomy"
+      ]
+    ],
+    [
+      [
+        "IAU · Резолюції 2012 B2 та 2015 B2",
+        "https://www.iau.org/Iau/Iau/Publications/List-of-Resolutions.aspx"
+      ],
+      [
+        "Gaia DR2 · Using Gaia parallaxes",
+        "https://doi.org/10.1051/0004-6361/201832964"
+      ],
+      [
+        "OpenStax Astronomy 2e · 19.2 Surveying the Stars",
+        "https://openstax.org/books/astronomy-2e/pages/19-2-surveying-the-stars"
+      ]
+    ],
+    [
+      [
+        "NASA Science · Messier 31",
+        "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-31/"
+      ],
+      [
+        "OpenStax Astronomy 2e · 28.1 Observations of Distant Galaxies",
+        "https://openstax.org/books/astronomy-2e/pages/28-1-observations-of-distant-galaxies"
+      ]
+    ],
+    [
+      [
+        "OpenStax Astronomy 2e · 1.5 Consequences of Light Travel Time",
+        "https://openstax.org/books/astronomy-2e/pages/1-5-consequences-of-light-travel-time"
+      ],
+      [
+        "NASA Science · How Does Webb See Back in Time?",
+        "https://science.nasa.gov/mission/webb/science-overview/science-explainers/how-does-webb-see-back-in-time/"
+      ],
+      [
+        "NASA · The Hubble Ultra Deep Field",
+        "https://science.nasa.gov/image-detail/hubble-sees-galaxies-galore/"
+      ],
+      [
+        "NASA · Hubble vs. Webb",
+        "https://science.nasa.gov/mission/hubble/observatory/hubble-vs-webb/"
+      ]
+    ],
+    [
+      [
+        "OpenStax Astronomy 2e · 29.2 A Model of the Universe",
+        "https://openstax.org/books/astronomy-2e/pages/29-2-a-model-of-the-universe"
+      ],
+      [
+        "NASA · The Observable Universe",
+        "https://science.nasa.gov/image-article/apod-2025-november-23-the-observable-universe/"
+      ]
+    ],
+    [
+      [
+        "OpenStax Astronomy 2e · 19.2 Surveying the Stars",
+        "https://openstax.org/books/astronomy-2e/pages/19-2-surveying-the-stars"
+      ],
+      [
+        "OpenStax · Variable Stars: One Key to Cosmic Distances",
+        "https://openstax.org/books/astronomy-2e/pages/19-3-variable-stars-one-key-to-cosmic-distances"
+      ],
+      [
+        "OpenStax · The Extragalactic Distance Scale",
+        "https://openstax.org/books/astronomy-2e/pages/26-4-the-extragalactic-distance-scale"
+      ]
+    ]
+  ],
+  "chapterSummaries": [
+    "Три інструменти: одиниця, масштаб і час сигналу. Перед наступною главою перевір, чи можеш пояснити різницю між часом і довжиною.",
+    "Карта визначає структуру; паралакс — геометричну відстань; сигнал — минулий стан джерела.",
+    "Не змішуй сучасну відстань із часом польоту. Калібрування дає незалежну оцінку для наступних занять."
+  ],
+  "closing": {
+    "title": "Космічний атлас підготовлено",
+    "points": [
+      "Вибери величину й одиницю.",
+      "Вкажи метод і межі застосування."
+    ],
+    "nextTitle": "Великий вибух: що пояснює модель",
+    "moduleHref": "#originals/module/cosmos/birth"
+  }
 });})();
