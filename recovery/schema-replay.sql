@@ -1,5 +1,5 @@
--- PHOENIX Academy: structural recovery reference, 29 November 2026.
--- Derived from all 17 recorded migrations through release 61; not a full database backup.
+-- PHOENIX Academy: structural recovery reference, 3 December 2026.
+-- Covers recorded 23 migration entries, with historical adaptations and no private seed data; not a full database backup.
 -- DO NOT RUN against the live database. Requires a fresh isolated Supabase project.
 -- No user records, owner assignment, assessment keys or credentials included.
 -- Review and test before using. Restore private data separately.
@@ -769,4 +769,199 @@ CREATE OR REPLACE FUNCTION public.academy_original_save(p_key text, p_version te
 AS $function$select academy_private.original_save(p_key,p_version,p_stage,p_marks,p_expected)$function$;
 revoke all on function academy_private.original_list(),academy_private.original_save(text,text,integer,integer,integer),public.academy_original_list(),public.academy_original_save(text,text,integer,integer,integer) from public,anon,authenticated;
 grant execute on function academy_private.original_list(),academy_private.original_save(text,text,integer,integer,integer),public.academy_original_list(),public.academy_original_save(text,text,integer,integer,integer) to authenticated;
+commit;
+
+-- Supabase provides pgcrypto in extensions; CI creates the same extension schema.
+
+-- 20261129211206 academy_traffic_opt_in
+begin;
+create schema academy_traffic_private;
+revoke all on schema academy_traffic_private from public,anon,authenticated;
+grant usage on schema academy_traffic_private to anon,authenticated;
+create table academy_traffic_private.daily (
+ day date not null, browser text not null, signed_in boolean not null, route text not null,
+ views integer not null default 0, visits integer not null default 0, tests integer not null default 0, passes integer not null default 0, active_seconds integer not null default 0,
+ first_at timestamptz not null default now(), last_at timestamptz not null default now(), last_view timestamptz, last_test timestamptz, last_active timestamptz,
+ primary key(day,browser,signed_in,route)
+);
+alter table academy_traffic_private.daily enable row level security;
+revoke all on academy_traffic_private.daily from public,anon,authenticated;
+create table academy_traffic_private.cleanup (id boolean primary key default true check(id), day date not null);
+alter table academy_traffic_private.cleanup enable row level security;
+revoke all on academy_traffic_private.cleanup from public,anon,authenticated;
+insert into academy_traffic_private.cleanup values(true,current_date);
+create function academy_traffic_private.record(p_token uuid,p_route text,p_event text,p_visit boolean default false)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare d date := (now() at time zone 'Europe/Kyiv')::date; b text; a boolean:=auth.uid() is not null; t timestamptz:=clock_timestamp();
+begin
+ if p_token is null or p_route is null or p_event is null or p_event not in ('view','test','pass','active') or not (
+ p_route in ('home','academy365','beyond','originals','originalBrowse','library','calendar','weekPractice','progress','ideas','search','help','privacy')
+ or p_route ~ '^lesson/([1-9]|[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]|36[0-5])$'
+ or p_route ~ '^beyond/[a-z0-9-]{1,40}(/[a-z0-9-]{1,40})?$'
+ or p_route ~ '^original/[a-z0-9-]{1,40}/[a-z0-9-]{1,40}/[a-z0-9-]{1,40}$'
+ ) then return false; end if;
+ if p_event in ('test','pass') and p_route not like 'lesson/%' then return false; end if;
+ if p_event='active' and not (p_route like 'lesson/%' or p_route like 'beyond/%/%' or p_route like 'original/%') then return false; end if;
+ if a and academy_private.suggestion_owner() then return false; end if;
+ b:=encode(extensions.digest(p_token::text,'sha256'),'hex');
+ if (select day from academy_traffic_private.cleanup where id)<d then
+  update academy_traffic_private.cleanup set day=d where id and day<d;
+  if found then delete from academy_traffic_private.daily where day<d-89;end if;
+ end if;
+ insert into academy_traffic_private.daily as x(day,browser,signed_in,route,views,visits,tests,passes,active_seconds,first_at,last_at,last_view,last_test,last_active)
+ values(d,b,a,p_route,(p_event='view')::int,(p_event='view' and coalesce(p_visit,false))::int,(p_event in ('test','pass'))::int,(p_event='pass')::int,case when p_event='active' then 30 else 0 end,t,t,case when p_event='view' then t end,case when p_event in ('test','pass') then t end,case when p_event='active' then t end)
+ on conflict(day,browser,signed_in,route) do update set
+ views=x.views+case when p_event='view' then 1 else 0 end,
+ visits=x.visits+case when p_event='view' and coalesce(p_visit,false) then 1 else 0 end,
+ tests=x.tests+case when p_event in ('test','pass') then 1 else 0 end,
+ passes=x.passes+case when p_event='pass' then 1 else 0 end,
+ active_seconds=x.active_seconds+case when p_event='active' then 30 else 0 end,
+ last_at=t,
+ last_view=case when p_event='view' then t else x.last_view end,
+ last_test=case when p_event in ('test','pass') then t else x.last_test end,
+ last_active=case when p_event='active' then t else x.last_active end
+ where (p_event='view' and x.views<300 and (x.last_view is null or x.last_view<t-interval '2 seconds'))
+ or (p_event in ('test','pass') and x.tests<100 and (x.last_test is null or x.last_test<t-interval '5 seconds'))
+ or (p_event='active' and x.active_seconds<28800 and (x.last_active is null or x.last_active<t-interval '25 seconds'));
+ return found;
+end $$;
+create function academy_traffic_private.erase(p_token uuid)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+ if p_token is null then return false;end if;
+ delete from academy_traffic_private.daily where browser=encode(extensions.digest(p_token::text,'sha256'),'hex');
+ return true;
+end $$;
+create index academy_traffic_browser on academy_traffic_private.daily(browser);
+create function academy_traffic_private.dashboard(p_days integer)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare d date:=(now() at time zone 'Europe/Kyiv')::date; result jsonb;
+begin
+ if not academy_private.suggestion_owner() then return null; end if;
+ if p_days is null or p_days not in (1,7,30,90) then return null;end if;
+ with r as (select * from academy_traffic_private.daily where day between d-(p_days-1) and d),
+ b as (select browser,sum(visits) visits,sum(active_seconds) seconds,bool_or(not signed_in) guest,bool_or(signed_in) member,min(first_at) filter(where not signed_in) guest_first,max(last_at) filter(where signed_in) member_last from r group by browser),
+ byday as (select day,count(distinct browser) browsers,count(distinct browser) filter(where not signed_in) guests,count(distinct browser) filter(where signed_in) members,sum(views) views,sum(visits) visits from r group by day),
+ popular as (select route,sum(views) views,count(distinct browser) browsers,count(distinct browser) filter(where not signed_in) guests,sum(tests) filter(where not signed_in) guest_tests,sum(passes) filter(where not signed_in) guest_passes from r where route like 'lesson/%' or route like 'beyond/%/%' or route like 'original/%' group by route order by sum(views) desc,route limit 15),
+ programs as (select case when route like 'lesson/%' or route='academy365' or route='weekPractice' then 'academy365' when route='beyond' or route like 'beyond/%' then 'beyond' when route in ('originals','originalBrowse') or route like 'original/%' then 'originals' else 'other' end program,sum(views) views from r group by 1)
+ select jsonb_build_object('days',p_days,'browsers',(select count(*) from b),'guests',(select count(*) from b where guest),'members',(select count(*) from b where member),'repeat',(select count(*) from b where visits>=2),'transition',(select count(*) from b where guest_first<member_last),'visits',coalesce((select sum(visits) from r),0),'views',coalesce((select sum(views) from r),0),'guest_tests',coalesce((select sum(tests) from r where not signed_in),0),'guest_passes',coalesce((select sum(passes) from r where not signed_in),0),'guest_lesson_starts',(select count(distinct (browser,route)) from r where not signed_in and views>0 and (route like 'lesson/%' or route like 'beyond/%/%' or route like 'original/%')),'active_minutes',coalesce((select round(avg(seconds)/60.0,1) from b where seconds>0),0),'active_sample',(select count(*) from b where seconds>0),'daily',(select coalesce(jsonb_agg(to_jsonb(byday) order by day),'[]'::jsonb) from byday),'popular',(select coalesce(jsonb_agg(to_jsonb(popular) order by views desc,route),'[]'::jsonb) from popular),'programs',(select coalesce(jsonb_agg(to_jsonb(programs) order by views desc),'[]'::jsonb) from programs)) into result;
+ return result;
+end $$;
+revoke all on function academy_traffic_private.record(uuid,text,text,boolean),academy_traffic_private.erase(uuid),academy_traffic_private.dashboard(integer) from public,anon,authenticated;
+grant execute on function academy_traffic_private.record(uuid,text,text,boolean),academy_traffic_private.erase(uuid) to anon,authenticated;
+grant execute on function academy_traffic_private.dashboard(integer) to authenticated;
+create function public.academy_traffic_record(p_token uuid,p_route text,p_event text,p_visit boolean default false) returns boolean language sql set search_path='' as $$select academy_traffic_private.record(p_token,p_route,p_event,p_visit)$$;
+create function public.academy_traffic_erase(p_token uuid) returns boolean language sql set search_path='' as $$select academy_traffic_private.erase(p_token)$$;
+create function public.academy_traffic_dashboard(p_days integer) returns jsonb language sql stable set search_path='' as $$select academy_traffic_private.dashboard(p_days)$$;
+revoke all on function public.academy_traffic_record(uuid,text,text,boolean),public.academy_traffic_erase(uuid),public.academy_traffic_dashboard(integer) from public,anon,authenticated;
+grant execute on function public.academy_traffic_record(uuid,text,text,boolean),public.academy_traffic_erase(uuid) to anon,authenticated;
+grant execute on function public.academy_traffic_dashboard(integer) to authenticated;
+commit;
+
+-- 20261129212020 academy_traffic_basic_aggregate
+begin;
+create table academy_traffic_private.basic_daily(
+ day date not null, route text not null, signed_in boolean not null,
+ views bigint not null default 0, entries bigint not null default 0,
+ primary key(day,route,signed_in)
+);
+alter table academy_traffic_private.basic_daily enable row level security;
+revoke all on academy_traffic_private.basic_daily from public,anon,authenticated;
+create function academy_traffic_private.basic_record(p_route text,p_entry boolean default false)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare d date:=(now() at time zone 'Europe/Kyiv')::date; a boolean:=auth.uid() is not null; r text:=p_route;
+begin
+ if r is null or length(r)>130 then return false;end if;
+ if a and academy_private.suggestion_owner() then return false;end if;
+ if r like 'beyond/%' then
+  if not exists(select 1 from academy_private.beyond_published_units u where r='beyond/'||u.course_key||'/'||u.unit_key) then
+   if exists(select 1 from academy_private.beyond_published_units u where r='beyond/'||u.course_key) then null;else return false;end if;
+  end if;
+ elsif r like 'original/%' then
+  if not exists(select 1 from academy_private.original_units u where r='original/'||u.lesson_key) then return false;end if;
+ elsif not (r in ('home','academy365','beyond','originals','originalBrowse','library','calendar','weekPractice','progress','ideas','search','help','privacy') or r ~ '^lesson/([1-9]|[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]|36[0-5])$') then return false;end if;
+ insert into academy_traffic_private.basic_daily as x(day,route,signed_in,views,entries)
+ values(d,r,a,1,coalesce(p_entry,false)::int)
+ on conflict(day,route,signed_in) do update set views=x.views+1,entries=x.entries+coalesce(p_entry,false)::int where x.views<10000000;
+ return found;
+end $$;
+create function academy_traffic_private.basic_dashboard(p_days integer)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare d date:=(now() at time zone 'Europe/Kyiv')::date; result jsonb;
+begin
+ if not academy_private.suggestion_owner() or p_days is null or p_days not in (1,7,30,90,0) then return null;end if;
+ with r as (select * from academy_traffic_private.basic_daily where day<=d and (p_days=0 or day>=d-(p_days-1))),
+ byday as (select day,sum(views) views,coalesce(sum(views) filter(where not signed_in),0) guest_views,coalesce(sum(views) filter(where signed_in),0) member_views,sum(entries) entries from r where day>=d-89 group by day),
+ popular as (select route,sum(views) views,coalesce(sum(views) filter(where not signed_in),0) guest_views,coalesce(sum(views) filter(where signed_in),0) member_views from r where route like 'lesson/%' or route like 'beyond/%/%' or route like 'original/%' group by route order by sum(views) desc,route limit 15),
+ programs as (select case when route like 'lesson/%' or route in ('academy365','weekPractice') then 'academy365' when route='beyond' or route like 'beyond/%' then 'beyond' when route like 'original/yoga/%' then 'yoga' when route like 'original/military-basics/%' then 'military' when route like 'original/cosmos/%' then 'cosmos' when route in ('originals','originalBrowse') or route like 'original/%' then 'originals' else 'other' end program,sum(views) views from r group by 1)
+ select jsonb_build_object('views',coalesce((select sum(views) from r),0),'entries',coalesce((select sum(entries) from r),0),'guest_views',coalesce((select sum(views) from r where not signed_in),0),'member_views',coalesce((select sum(views) from r where signed_in),0),'guest_entries',coalesce((select sum(entries) from r where not signed_in),0),'member_entries',coalesce((select sum(entries) from r where signed_in),0),'lesson_views',coalesce((select sum(views) from r where route like 'lesson/%' or route like 'beyond/%/%' or route like 'original/%'),0),'daily',(select coalesce(jsonb_agg(to_jsonb(byday) order by day),'[]'::jsonb) from byday),'popular',(select coalesce(jsonb_agg(to_jsonb(popular) order by views desc,route),'[]'::jsonb) from popular),'programs',(select coalesce(jsonb_agg(to_jsonb(programs) order by views desc),'[]'::jsonb) from programs)) into result;
+ return result;
+end $$;
+revoke all on function academy_traffic_private.basic_record(text,boolean),academy_traffic_private.basic_dashboard(integer) from public,anon,authenticated;
+grant execute on function academy_traffic_private.basic_record(text,boolean) to anon,authenticated;
+grant execute on function academy_traffic_private.basic_dashboard(integer) to authenticated;
+create function public.academy_traffic_basic_record(p_route text,p_entry boolean default false) returns boolean language sql set search_path='' as $$select academy_traffic_private.basic_record(p_route,p_entry)$$;
+create function public.academy_traffic_basic_dashboard(p_days integer) returns jsonb language sql stable set search_path='' as $$select academy_traffic_private.basic_dashboard(p_days)$$;
+revoke all on function public.academy_traffic_basic_record(text,boolean),public.academy_traffic_basic_dashboard(integer) from public,anon,authenticated;
+grant execute on function public.academy_traffic_basic_record(text,boolean) to anon,authenticated;
+grant execute on function public.academy_traffic_basic_dashboard(integer) to authenticated;
+commit;
+
+-- 20261201081430 academy_practice_results_week_01
+begin;
+create table public.academy_practice_results (
+ user_id uuid not null references auth.users(id) on delete cascade,
+ week smallint not null check (week = 1),
+ score smallint not null check (score between 0 and 7),
+ completed_at timestamptz not null default now(),
+ primary key (user_id,week,score)
+);
+alter table public.academy_practice_results enable row level security;
+revoke all on public.academy_practice_results from public, anon, authenticated;
+grant select on public.academy_practice_results to authenticated;
+grant insert (user_id,week,score) on public.academy_practice_results to authenticated;
+create policy practice_read_own on public.academy_practice_results for select to authenticated using ((select auth.uid()) = user_id);
+create policy practice_insert_own on public.academy_practice_results for insert to authenticated with check ((select auth.uid()) = user_id);
+comment on table public.academy_practice_results is 'Voluntary client-reported practice results; no XP or official grades. Distinct scores per week; best score is monotonic.';
+commit;
+
+-- 20261202093055 yoga_foundation_cloud_backup
+begin;
+insert into academy_private.original_units(lesson_key,version) values ('yoga/history/limbs','v1'),('yoga/history/modern','v1') on conflict do nothing;
+create table academy_private.yoga_foundation_backup (
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ intro_marks integer not null check(intro_marks between 0 and 255),
+ limbs_marks integer not null check(limbs_marks between 0 and 255),
+ modern_marks integer not null check(modern_marks between 0 and 255),
+ best integer check(best between 0 and 6),
+ last_score integer check(last_score between 0 and 6),
+ project integer not null check(project between 0 and 15),
+ first_earned date,
+ revision integer not null default 1 check(revision>0),
+ updated_at timestamptz not null default now(),
+ check((best is null and last_score is null) or (best is not null and last_score is not null and best>=last_score))
+);
+alter table academy_private.yoga_foundation_backup enable row level security;
+revoke all on academy_private.yoga_foundation_backup from public,anon,authenticated;
+create function academy_private.yoga_foundation_get() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=academy_private.require_learning_session(); r jsonb;
+begin select to_jsonb(t)-'user_id' into r from academy_private.yoga_foundation_backup t where t.user_id=u; return r; end $$;
+create function academy_private.yoga_foundation_save(p_intro integer,p_limbs integer,p_modern integer,p_best integer,p_last integer,p_project integer,p_date date,p_expected integer) returns jsonb language plpgsql security definer set search_path='' as $$
+declare u uuid:=academy_private.require_learning_session(); r academy_private.yoga_foundation_backup%rowtype; changed boolean; d date:=p_date;
+begin
+ if p_intro is null or p_intro not between 0 and 255 or p_limbs is null or p_limbs not between 0 and 255 or p_modern is null or p_modern not between 0 and 255 or p_project is null or p_project not between 0 and 15 or p_expected is null or p_expected<0 or p_expected>=2147483647 or (p_best is null)<>(p_last is null) or (p_best is not null and (p_best not between 0 and 6 or p_last not between 0 and p_best)) or (d is not null and (d<date '2026-11-28' or d>current_date+1)) then raise exception 'Invalid self-assessment' using errcode='22023'; end if;
+ if p_intro=255 and p_limbs=255 and p_modern=255 and p_best>=5 and p_project=15 and d is null then d:=current_date; end if;
+ if p_expected=0 then
+ insert into academy_private.yoga_foundation_backup(user_id,intro_marks,limbs_marks,modern_marks,best,last_score,project,first_earned) values(u,p_intro,p_limbs,p_modern,p_best,p_last,p_project,d) on conflict(user_id) do nothing returning * into r;
+ else
+ update academy_private.yoga_foundation_backup t set intro_marks=p_intro,limbs_marks=p_limbs,modern_marks=p_modern,best=p_best,last_score=p_last,project=p_project,first_earned=least(t.first_earned,d),revision=t.revision+1,updated_at=now() where t.user_id=u and t.revision=p_expected returning * into r;
+ end if;
+ changed:=found;
+ if not changed then select * into r from academy_private.yoga_foundation_backup t where t.user_id=u; end if;
+ return jsonb_build_object('status',case when changed then 'saved' else 'conflict' end,'record',case when r.user_id is null then null else to_jsonb(r)-'user_id' end);
+end $$;
+create function public.academy_yoga_foundation_get() returns jsonb language sql stable set search_path='' as $$select academy_private.yoga_foundation_get()$$;
+create function public.academy_yoga_foundation_save(p_intro integer,p_limbs integer,p_modern integer,p_best integer,p_last integer,p_project integer,p_date date,p_expected integer) returns jsonb language sql set search_path='' as $$select academy_private.yoga_foundation_save(p_intro,p_limbs,p_modern,p_best,p_last,p_project,p_date,p_expected)$$;
+revoke all on function academy_private.yoga_foundation_get(),academy_private.yoga_foundation_save(integer,integer,integer,integer,integer,integer,date,integer),public.academy_yoga_foundation_get(),public.academy_yoga_foundation_save(integer,integer,integer,integer,integer,integer,date,integer) from public,anon,authenticated;
+grant execute on function academy_private.yoga_foundation_get(),academy_private.yoga_foundation_save(integer,integer,integer,integer,integer,integer,date,integer),public.academy_yoga_foundation_get(),public.academy_yoga_foundation_save(integer,integer,integer,integer,integer,integer,date,integer) to authenticated;
 commit;

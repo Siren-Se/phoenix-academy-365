@@ -3,7 +3,7 @@ do $check$
 declare n int;
 begin
  select count(*) into n from pg_class c join pg_namespace s on s.oid=c.relnamespace where c.relkind='r' and (s.nspname='academy_private' or s.nspname='public' and c.relname like 'academy_%') and c.relrowsecurity;
- if n<>16 then raise exception 'Expected 16 RLS tables, found %',n;end if;
+ if n<>18 then raise exception 'Expected 18 RLS learning tables, found %',n;end if;
  if exists(select 1 from academy_private.owners) or exists(select 1 from academy_private.exam_keys) or exists(select 1 from auth.users) then raise exception 'Structural replay contains private seed data';end if;
  if exists(select 1 from academy_private.beyond_exam_configs where enabled or jsonb_array_length(questions)>0) then raise exception 'Exam bank exposed or activated';end if;
  if (select count(*) from academy_private.beyond_exam_configs)<>2 then raise exception 'Missing exam metadata';end if;
@@ -61,7 +61,7 @@ rollback;
 
 -- Current author-course recovery, optimistic concurrency, session checks and deletion.
 do $$ begin
- if (select count(*) from academy_private.original_units)<>3 or exists(select 1 from academy_private.original_progress) then raise exception 'Original recovery registry or empty progress incorrect';end if;
+ if (select count(*) from academy_private.original_units)<>5 or exists(select 1 from academy_private.original_progress) then raise exception 'Original recovery registry or empty progress incorrect';end if;
  if has_table_privilege('authenticated','academy_private.original_progress','SELECT,INSERT,UPDATE,DELETE') or has_table_privilege('anon','academy_private.original_units','SELECT') or has_function_privilege('anon','public.academy_original_list()','EXECUTE') or has_function_privilege('anon','public.academy_original_save(text,text,integer,integer,integer)','EXECUTE') then raise exception 'Original progress permissions unsafe';end if;
 end $$;
 begin;
@@ -128,3 +128,55 @@ do $$ declare d jsonb;begin
 end $$;
 rollback;
 select 'PASS: restored high ranks, XP and year completion' as result;
+
+-- Current recovery scope: all learning and traffic tables, deny direct private access.
+do $$ declare n integer;begin
+ select count(*) into n from pg_class c join pg_namespace s on s.oid=c.relnamespace where c.relkind='r' and s.nspname='academy_traffic_private' and c.relrowsecurity;
+ if n<>3 then raise exception 'Expected 3 protected analytics tables';end if;
+ if exists(select 1 from pg_class c join pg_namespace s on s.oid=c.relnamespace where c.relkind='r' and (s.nspname in ('academy_private','academy_traffic_private') or s.nspname='public' and c.relname like 'academy_%') and (not c.relrowsecurity or has_table_privilege('anon',c.oid,'SELECT') or (s.nspname<>'public' and has_table_privilege('authenticated',c.oid,'SELECT')))) then raise exception 'Unsafe recovery table permissions';end if;
+ if has_function_privilege('anon','public.academy_yoga_foundation_save(integer,integer,integer,integer,integer,integer,date,integer)','EXECUTE') or has_function_privilege('anon','public.academy_traffic_dashboard(integer)','EXECUTE') or has_function_privilege('anon','public.academy_traffic_basic_dashboard(integer)','EXECUTE') then raise exception 'Unsafe anonymous RPC grant';end if;
+ if exists(select 1 from academy_traffic_private.daily) or exists(select 1 from academy_traffic_private.basic_daily) or exists(select 1 from public.academy_practice_results) or exists(select 1 from academy_private.yoga_foundation_backup) then raise exception 'Unexpected private recovery data';end if;
+end $$;
+begin;
+insert into auth.users(id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+insert into auth.sessions(id,user_id) values('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('22222222-2222-4222-8222-222222222222','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+insert into academy_private.owners(user_id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+set local role anon;
+select set_config('request.jwt.claim.sub','',true);
+do $$ begin
+ if public.academy_traffic_basic_record('home',true) is distinct from true then raise exception 'Guest basic count failed';end if;
+ if public.academy_traffic_record('33333333-3333-4333-8333-333333333333','lesson/1','view',true) is distinct from true then raise exception 'Guest opt-in count failed';end if;
+ if public.academy_traffic_basic_record('original/cosmos/birth/unpublished',false) is distinct from false then raise exception 'Unknown route accepted';end if;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","session_id":"22222222-2222-4222-8222-222222222222","role":"authenticated"}',true);
+insert into public.academy_practice_results(user_id,week,score) values(auth.uid(),1,5),(auth.uid(),1,7);
+insert into public.academy_practice_results(user_id,week,score) values(auth.uid(),1,7) on conflict do nothing;
+do $$ declare r jsonb;begin
+ if (select count(*) from public.academy_practice_results)<>2 or (select max(score) from public.academy_practice_results)<>7 then raise exception 'Practice idempotency';end if;
+ begin insert into public.academy_practice_results(user_id,week,score) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,7);raise exception 'Foreign practice accepted';exception when insufficient_privilege then null;end;
+ begin insert into public.academy_practice_results(user_id,week,score) values(auth.uid(),1,8);raise exception 'Invalid practice score accepted';exception when check_violation then null;end;
+ r:=public.academy_yoga_foundation_save(255,255,255,6,5,15,null,0);if r->>'status' is distinct from 'saved' or r#>>'{record,revision}' is distinct from '1' then raise exception 'Yoga save';end if;
+ r:=public.academy_yoga_foundation_save(0,0,0,null,null,0,null,0);if r->>'status' is distinct from 'conflict' or r#>>'{record,best}' is distinct from '6' then raise exception 'Yoga stale update';end if;
+ if public.academy_yoga_foundation_get()->>'best' is distinct from '6' then raise exception 'Yoga restore';end if;
+ if public.academy_traffic_dashboard(7) is not null or public.academy_traffic_basic_dashboard(7) is not null then raise exception 'Nonowner traffic dashboard';end if;
+ if public.academy_traffic_basic_record('original/yoga/history/limbs',true) is distinct from true then raise exception 'Member basic count failed';end if;
+end $$;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","session_id":"11111111-1111-4111-8111-111111111111","role":"authenticated"}',true);
+do $$ declare r jsonb;begin
+ if exists(select 1 from public.academy_practice_results) or public.academy_yoga_foundation_get() is not null then raise exception 'Cross-account learning read';end if;
+ r:=public.academy_traffic_basic_dashboard(7);if r->>'guest_views' is distinct from '1' or r->>'member_views' is distinct from '1' then raise exception 'Traffic aggregation mismatch';end if;
+ r:=public.academy_traffic_dashboard(7);if r->>'browsers' is distinct from '1' then raise exception 'Opt-in aggregation mismatch';end if;
+ if public.academy_traffic_basic_record('home',true) is distinct from false then raise exception 'Owner traffic must be excluded';end if;
+end $$;
+reset role;
+set local role anon;
+select set_config('request.jwt.claim.sub','',true);
+do $$ begin if public.academy_traffic_erase('33333333-3333-4333-8333-333333333333') is distinct from true then raise exception 'Opt-in erasure failed';end if;end $$;
+reset role;
+do $$ begin if exists(select 1 from academy_traffic_private.daily) then raise exception 'Traffic erasure incomplete';end if;end $$;
+rollback;
+select 'PASS: 21 protected tables, practice isolation, yoga revision conflict, analytics permissions and erasure' as result;
