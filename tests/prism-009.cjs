@@ -5,7 +5,7 @@ function checkDialogue(files,log=console.log){
  const doc={createElement:t=>new E(t),createElementNS:(_,t)=>new E(t)},w={};
  for(const p of ['lesson-standard.js','lesson-engine.js','lesson-009.js','week-prism.js'])new Function('window','document',files[p])(w,doc);
  const l=w.PhoenixLessons.get(9),m=w.PhoenixLessonStandard.get(9);
- assert(l.stages.length===6&&l.quiz.length===10&&m.glossary.length===13&&m.reading.length===6,'Content contract');
+ assert(l.stages.length===6&&l.quiz.length===10&&m.glossary.length===13&&m.reading.length===7,'Content contract');
  assert(l.quiz.map(q=>q.correct).join(',')==='2,0,3,1,2,3,0,1,3,0','Answer contract');
  const h={element:(t,c,x)=>{const e=new E(t);if(x!==undefined)e.textContent=x;return e},paragraph:x=>{const e=new E('p');e.textContent=x;return e},action:(x,fn)=>{const e=new E('button');e.textContent=x;e.onclick=fn;return e},choice:(r,q,o,f)=>{r.append(h.paragraph(q));o.forEach((x,i)=>r.append(h.action(x,()=>r.append(h.paragraph(f(i))))))}};
  const walk=e=>[e,...e.children.flatMap(walk)],button=(r,x)=>walk(r).find(e=>e.tag==='button'&&e.textContent===x);
