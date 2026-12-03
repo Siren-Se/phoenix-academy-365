@@ -12,6 +12,7 @@ for(const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)){
 }
 for(const p of ['manifest.webmanifest','sw.js'])files[p]=read(p);
 const result=runChecks(files,console.log);
+for(const [name,run] of [['Day 008',()=>{const mod={exports:{}};new Function('module','require',read('tests/prism-008.cjs')+'\nmodule.exports=checkPrism')(mod,require);mod.exports(files)}],['Day 009',()=>require('./prism-009.cjs').checkDialogue(files)]]){try{run()}catch(e){console.error('FAIL '+name,e);process.exitCode=1}}
 console.log(JSON.stringify(result));
 if(result.failures?.length)process.exitCode=1;
 try{require('./original-storage.cjs').checkOriginalStorage(files['original-progress.js']);console.log('PASS Original storage suite')}catch(e){console.error('FAIL Original storage suite',e);process.exitCode=1}
