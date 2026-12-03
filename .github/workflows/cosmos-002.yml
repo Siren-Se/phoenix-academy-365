@@ -24,3 +24,4 @@ jobs:
       - run: node tests/military-002.cjs
       - run: node tests/military-003.cjs
       - run: node tests/military-module-capstone.cjs
+      - run: node tests/prism-008.cjs
