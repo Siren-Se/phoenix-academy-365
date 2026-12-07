@@ -1,0 +1,30 @@
+-- Ephemeral CI database only. Synthetic accounts are rolled back.
+do $$ begin
+ if not exists(select 1 from academy_private.exam_keys where lesson_id=11 and answer_key=ARRAY[1,2,0,3,1,2,0,3,1,2]::smallint[] and option_counts=ARRAY[4,4,4,4,4,4,4,4,4,4]::smallint[]) then raise exception 'Day 11 key mismatch';end if;
+ if exists(select 1 from academy_private.exam_keys where lesson_id=12) or has_table_privilege('authenticated','academy_private.exam_keys','SELECT') then raise exception 'Unpublished key or unsafe permission';end if;
+end $$;
+begin;
+insert into auth.users(id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+insert into auth.sessions(id,user_id) values('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('22222222-2222-4222-8222-222222222222','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","session_id":"11111111-1111-4111-8111-111111111111","role":"authenticated"}',true);
+do $$ declare r jsonb;begin
+ r:=public.academy_submit_exam(11::smallint,ARRAY[1,2,0,3,1,2,1,0,2,3]::smallint[],'10000000-0000-4000-8000-000000000001');
+ if r->>'score' is distinct from '6' or r->>'completed' is distinct from 'false' then raise exception 'Day 11 fail threshold';end if;
+ r:=public.academy_submit_exam(11::smallint,ARRAY[1,2,0,3,1,2,0,0,2,3]::smallint[],'10000000-0000-4000-8000-000000000002');
+ if r->>'score' is distinct from '7' or r->>'completed' is distinct from 'true' then raise exception 'Day 11 pass threshold';end if;
+ r:=public.academy_submit_exam(11::smallint,ARRAY[1,2,0,3,1,2,0,3,1,2]::smallint[],'10000000-0000-4000-8000-000000000003');
+ if r->>'score' is distinct from '10' or r->>'best_score' is distinct from '10' then raise exception 'Day 11 full credit';end if;
+ r:=public.academy_submit_exam(11::smallint,ARRAY[1,2,0,3,1,2,0,3,1,2]::smallint[],'10000000-0000-4000-8000-000000000003');
+ if (select count(*) from public.academy_attempts where lesson_id=11)<>3 then raise exception 'Duplicate attempt';end if;
+ r:=public.academy_submit_exam(11::smallint,ARRAY[1,2,0,3,1,2,1,0,2,3]::smallint[],'10000000-0000-4000-8000-000000000004');
+ if r->>'best_score' is distinct from '10' or r->>'last_score' is distinct from '6' or r->>'completed' is distinct from 'true' then raise exception 'Credit lost after retry';end if;
+ begin perform public.academy_submit_exam(12::smallint,ARRAY[0,0,0,0,0,0,0,0,0,0]::smallint[],gen_random_uuid());raise exception 'Unpublished day accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.academy_submit_exam(11::smallint,ARRAY[4,2,0,3,1,2,0,3,1,2]::smallint[],gen_random_uuid());raise exception 'Invalid option accepted';exception when invalid_parameter_value then null;end;
+end $$;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","session_id":"22222222-2222-4222-8222-222222222222","role":"authenticated"}',true);
+do $$ begin if exists(select 1 from public.academy_progress where lesson_id=11) or exists(select 1 from public.academy_attempts where lesson_id=11) then raise exception 'Cross-account assessment data';end if;end $$;
+rollback;
+select 'PASS: day 11 scoring, thresholds, idempotence, retained credit, invalid inputs and account isolation' as result;
