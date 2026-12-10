@@ -1,7 +1,15 @@
 -- Ephemeral CI database only. Synthetic accounts are rolled back.
 do $$ begin
  if not exists(select 1 from academy_private.exam_keys where lesson_id=13 and answer_key=ARRAY[2,0,3,1,0,3,2,1,3,0]::smallint[] and option_counts=ARRAY[4,4,4,4,4,4,4,4,4,4]::smallint[]) then raise exception 'Day 13 key mismatch';end if;
- if (select count(*) from academy_private.exam_keys where lesson_id between 1 and 12)<>12 then raise exception 'Previous assessment keys missing';end if;
+ -- Structural replay intentionally omits private baseline keys (days 1–7).
+ if exists(select 1 from academy_private.exam_keys where lesson_id between 1 and 7) then raise exception 'Unexpected baseline seed in structural rehearsal';end if;
+ if exists(select 1 from (values (8::smallint,ARRAY[1,2,0,3,1,2,0,3,1,2]::smallint[],ARRAY[4,4,4,4,4,4,4,4,4,4]::smallint[]),
+  (9::smallint,ARRAY[2,0,3,1,2,3,0,1,3,0]::smallint[],ARRAY[4,4,4,4,4,4,4,4,4,4]::smallint[]),
+  (10::smallint,ARRAY[1,2,1,0,3,2,1,3,0,2]::smallint[],ARRAY[4,4,4,4,4,4,4,4,4,4]::smallint[]),
+  (11::smallint,ARRAY[1,2,0,3,1,2,0,3,1,2]::smallint[],ARRAY[4,4,4,4,4,4,4,4,4,4]::smallint[]),
+  (12::smallint,ARRAY[1,2,0,3,1,2,0,3,1,2]::smallint[],ARRAY[4,4,4,4,4,4,4,4,4,4]::smallint[])) as expected(lesson_id,answer_key,option_counts)
+ left join academy_private.exam_keys k using(lesson_id)
+ where k.answer_key is distinct from expected.answer_key or k.option_counts is distinct from expected.option_counts) then raise exception 'Previous release assessment keys missing or changed';end if;
  if exists(select 1 from academy_private.exam_keys where lesson_id=14) or has_table_privilege('anon','academy_private.exam_keys','SELECT') or has_table_privilege('authenticated','academy_private.exam_keys','SELECT') then raise exception 'Unpublished key or unsafe permission';end if;
 end $$;
 begin;
