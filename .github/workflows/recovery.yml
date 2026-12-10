@@ -68,6 +68,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f recovery/release-144-day-013.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/release-144-day-013.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-release-144.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/release-145-owner-week-one.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/release-145-owner-week-one.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-release-145.sql
       - name: Install age for synthetic archive test
         run: sudo apt-get update -qq && sudo apt-get install -y age
       - name: Test encrypted backup workflow with synthetic data
