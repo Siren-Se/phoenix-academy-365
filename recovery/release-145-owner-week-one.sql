@@ -7,7 +7,7 @@ begin
  if p_filter is null or p_filter not in ('all','eligible','week','progress','not_started') or p_offset is null or p_offset<0 then raise exception 'Invalid filter' using errcode='22023';end if;
  return (
  with learners as (
-  select u.id,coalesce(nullif(btrim(p.display_name),''),'Учасник') as display_name
+  select u.id,left(coalesce(nullif(btrim(p.display_name),''),nullif(btrim(to_jsonb(u)->'raw_user_meta_data'->>'full_name'),''),nullif(btrim(to_jsonb(u)->'raw_user_meta_data'->>'name'),''),'Учасник'),80) as display_name
   from auth.users u left join public.academy_profiles p on p.user_id=u.id
   where not exists(select 1 from academy_private.owners o where o.user_id=u.id)
  ), lesson as (
