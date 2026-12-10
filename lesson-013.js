@@ -96,13 +96,13 @@ function venn(r,h,a,b){
  const descriptions=['Поза A і B','Лише A','Лише B','A ∩ B'];
  const art=svg('svg',{viewBox:'0 0 320 225',width:320,height:225,role:'img','aria-label':zones.map((z,i)=>descriptions[i]+': '+(z.join(', ')||'порожньо')).join('; ')});art.style.width='100%';art.style.maxWidth='460px';art.style.height='auto';
  art.append(svg('rect',{x:2,y:2,width:316,height:221,rx:12,fill:'#a7a0db','fill-opacity':.035,stroke:'#a7a0db','stroke-opacity':.55}),svg('circle',{cx:116,cy:93,r:79,fill:'#80b8d8','fill-opacity':.15,stroke:'#80b8d8','stroke-width':1.5}),svg('circle',{cx:204,cy:93,r:79,fill:'#d68caa','fill-opacity':.15,stroke:'#d68caa','stroke-width':1.5}),svgText(83,35,'A'),svgText(237,35,'B'),svgText(160,181,'Поза множинами'));
- for(const [z,x,y] of [[1,88,77],[3,160,77],[2,232,77],[0,160,193]]){zones[z].forEach((n,i)=>art.append(svgText(x,y+i*16,n,{'font-size':10,'font-weight':600})))}
+ for(const [z,x,y] of [[1,88,77],[3,160,77],[2,232,77]]){zones[z].forEach((n,i)=>art.append(svgText(x,y+i*16,n,{'font-size':10,'font-weight':600})))}zones[0].forEach((n,i)=>art.append(svgText(80+i*80,207,n,{'font-size':10,'font-weight':600})));
  r.append(art);const desc=h.element('div','brain-card');zones.forEach((z,i)=>desc.append(h.paragraph(descriptions[i]+': '+(z.join(', ')||'порожньо'))));r.append(desc)
 }
 const gates=[['AND','∧',(a,b)=>a&&b],['OR','∨',(a,b)=>a||b],['XOR','⊕',(a,b)=>a!==b]];
 function circuit(r,h){
  add(r,h,'Конструктор · Логічні схеми','Перший блок об’єднує P і Q. Між блоками можна заперечити результат. Другий блок об’єднує проміжний сигнал S і R. Це абстрактна булева схема, а не електрична схема монтажу. І означає 1, Х — 0.');
- const box=h.element('div','brain-card'),controls=h.element('div'),out=h.element('div');out.setAttribute('aria-live','polite');let g1=0,g2=1,invert=false,v={P:true,Q:false,R:false},reveal=false;
+ const box=h.element('div','brain-card'),controls=h.element('div'),out=h.element('div');out.setAttribute('aria-live','polite');let g1=0,g2=0,invert=false,v={P:true,Q:false,R:false},reveal=false;
  function evaluate(w){const t=gates[g1][2](w.P,w.Q),s=invert?!t:t;return {t,s,y:gates[g2][2](s,w.R)}}
  function draw(){
  controls.replaceChildren();const inputs=h.element('div','options');[P,Q,R].forEach(n=>{const b=h.action('Вхід '+n+': '+tf(v[n]),()=>{v[n]=!v[n];draw()});b.setAttribute('aria-pressed',String(v[n]));inputs.append(b)});controls.append(inputs);
@@ -112,14 +112,14 @@ function circuit(r,h){
  out.replaceChildren();const art=svg('svg',{viewBox:'0 0 320 170',width:320,height:170,role:'img','aria-label':'Логічна схема: P='+tf(v.P)+', Q='+tf(v.Q)+', R='+tf(v.R)+', T='+tf(t)+', S='+tf(s)+', Y='+tf(y)});art.style.width='100%';art.style.maxWidth='480px';art.style.height='auto';
  const wire=(d,on)=>svg('path',{d,fill:'none',stroke:on?'#8bbf9b':'#b76565','stroke-width':2,'stroke-dasharray':on?'none':'4 3'});
  art.append(svg('rect',{x:2,y:2,width:316,height:166,rx:12,fill:'#a7a0db','fill-opacity':.04,stroke:'#a7a0db','stroke-opacity':.5}),wire('M39 34 H54 V49 H69',v.P),wire('M39 79 H54 V65 H69',v.Q),wire('M127 57 H151',t),wire('M181 57 H198 V72 H215',s),wire('M39 136 H198 V94 H215',v.R),wire('M273 83 H292',y));
- for(const [x,y0,width,txt] of [[69,35,58,gates[g1][0]],[151,42,30,invert?'NOT':'S'],[215,61,58,gates[g2][0]]])art.append(svg('rect',{x,y:y0,width,height:44,rx:7,fill:'#a7a0db','fill-opacity':.17,stroke:'#a7a0db'}),svgText(x+width/2,y0+26,txt,{'font-size':10}));
+ for(const [x,y0,width,txt] of [[69,35,58,gates[g1][0]],[151,35,30,invert?'NOT':'S'],[215,61,58,gates[g2][0]]])art.append(svg('rect',{x,y:y0,width,height:44,rx:7,fill:'#a7a0db','fill-opacity':.17,stroke:'#a7a0db'}),svgText(x+width/2,y0+26,txt,{'font-size':10}));
  for(const [x,y0,n,on] of [[23,34,'P',v.P],[23,79,'Q',v.Q],[23,136,'R',v.R],[302,83,'Y',y]])art.append(svg('circle',{cx:x,cy:y0,r:12,fill:on?'#57966b':'#a75656'}),svgText(x,y0+4,n,{'font-size':10,fill:'#fff'}));
  art.append(svgText(140,29,'T='+tf(t)),svgText(196,40,'S='+tf(s)));out.append(art,h.paragraph('T = '+tf(t)+' · S = '+tf(s)+' · Y = '+tf(y)),h.paragraph('Формула Y: '+(invert?'¬':'')+'(P '+gates[g1][1]+' Q) '+gates[g2][1]+' R'));
  add(out,h,'Випробування схеми','Побудуй схему, рівносильну (P ∧ Q) ∨ R. Перевіряємо всі вісім входів, а не лише поточний.');
  note(out,h,'Збіг із цільовою формулою: '+matched+'/8');if(matched===8)note(out,h,'Схема рівносильна цілі в усіх рядках.');
  out.append(h.action(reveal?'Сховати таблицю схеми':'Показати таблицю схеми',()=>{reveal=!reveal;draw()}));if(reveal)table(out,h,['P','Q','R','T','S','Y','Ціль'],rr.map(w=>{const e=evaluate(w);return [tf(w.P),tf(w.Q),tf(w.R),tf(e.t),tf(e.s),tf(e.y),tf((w.P&&w.Q)||w.R)]}))
  }
- box.append(controls,out,h.action('Скинути схему',()=>{g1=0;g2=0;invert=false;v={P:true,Q:false,R:false};reveal=false;draw()}));r.append(box);g2=0;draw()
+ box.append(controls,out,h.action('Скинути схему',()=>{g1=0;g2=0;invert=false;v={P:true,Q:false,R:false};reveal=false;draw()}));r.append(box);draw()
 }
 function quantifierLab(r,h){
  add(r,h,'Лабораторія · Світ множин','Умовний світ із трьох об’єктів: Альфа, Бета, Гамма. Змінюй належність до A та B. Логічні твердження та розташування на діаграмі Венна обчислюються одразу. Межі множин не показують кількість елементів своїм розміром.');const box=h.element('div','brain-card'),controls=h.element('div'),out=h.element('div');out.setAttribute('aria-live','polite');let a=[true,true,false],b=[true,false,true];
@@ -174,7 +174,7 @@ function proofStudio(r,h){
 const puzzleData=[
  ['01 · Книжкові полиці','Початковий','P: книгу поставили на полицю A; Q: на B. Принаймні одна полиця, але не обидві. Відомо, що A зайнята.',[P,A(O(P,Q),N(A(P,Q)))],[P,Q],1,'P=І, Q=Х. Виключне або забороняє обидва.'],
  ['02 · Два ліхтарі','Початковий','P і Q — ліхтарі. Хоча б один світиться. Інших умов немає.',[O(P,Q)],[P,Q],3,'Можливі ІІ, ІХ та ХІ.'],
- ['03 · Пошкоджений журнал','Середній','Журнал одночасно стверджує P і ¬P.',[P,N(P)],[P,Q],0,'Жоден рядок не задовольняє обидва записи.'],
+ ['03 · Пошкоджений журнал','Середній','Журнал одночасно стверджує P і ¬P. Розглядаємо тільки атом P.',[P,N(P)],[P],0,'Жоден рядок не задовольняє обидва записи.'],
  ['04 · Музейні зали','Середній','P: відкрита перша зала; Q: друга; R: третя. P → Q; Q → R; ¬R.',[I(P,Q),I(Q,R),N(R)],[P,Q,R],1,'Двічі MT: ¬Q, ¬P, а ¬R задано.'],
  ['05 · Два ключі','Поглиблений','P, Q, R — сигнали. P ↔ Q, Q ∨ R, ¬(P ∧ R).',[B(P,Q),O(Q,R),N(A(P,R))],[P,Q,R],2,'ІІХ і ХХІ — дві сумісні моделі.'],
  ['06 · Суперечливе завдання','Поглиблений','P → Q, Q → R, P, ¬R.',[I(P,Q),I(Q,R),P,N(R)],[P,Q,R],0,'З P виводимо Q, далі R, що суперечить ¬R.']
@@ -182,7 +182,7 @@ const puzzleData=[
 function puzzles(r,h){
  add(r,h,'Банк головоломок · Шість справ','Обери рівень і справу. Спершу спрогнозуй кількість розв’язків, потім перевір таблицею. Усі задачі вигадані; розв’язок обчислюється за формулами.');
  const nav=h.element('div','options'),box=h.element('div','brain-card');box.setAttribute('aria-live','polite');let k=0,guess=null;const bs=puzzleData.map(([name],i)=>h.action(name,()=>{k=i;guess=null;draw()}));nav.append(...bs);
- function draw(){const [name,level,story,fs,names,expected,why]=puzzleData[k],rr=rows(names),valid=v=>fs.every(f=>value(f,v)),count=rr.filter(valid).length;box.replaceChildren(h.element('h4','',name+' · '+level),h.paragraph(story),h.paragraph('Формули: '+fs.map(fmt).join('; ')));bs.forEach((b,i)=>b.setAttribute('aria-pressed',String(k===i)));const opts=h.element('div','options');[0,1,2,3,4,8].filter(n=>n<=rr.length).forEach(n=>{const b=h.action('Розв’язків: '+n,()=>{guess=n;draw()});b.setAttribute('aria-pressed',String(n===guess));opts.append(b)});box.append(opts);
+ function draw(){const [name,level,story,fs,names,expected,why]=puzzleData[k],rr=rows(names),valid=v=>fs.every(f=>value(f,v)),count=rr.filter(valid).length;box.replaceChildren(h.element('h4','',name+' · '+level),h.paragraph(story),h.paragraph('Формули: '+fs.map(fmt).join('; ')));bs.forEach((b,i)=>b.setAttribute('aria-pressed',String(k===i)));const opts=h.element('div','options');[0,1,2,3,4,5,6,7,8].filter(n=>n<=rr.length).forEach(n=>{const b=h.action('Розв’язків: '+n,()=>{guess=n;draw()});b.setAttribute('aria-pressed',String(n===guess));opts.append(b)});box.append(opts);
  if(guess!==null){note(box,h,(guess===count?'Правильно. ':'Перевір. ')+'Кількість моделей: '+count+'. '+why);table(box,h,[...names,'Сумісність'],rr.map(v=>[...names.map(n=>tf(v[n])),valid(v)?'Так':'Ні']))}box.append(h.action('Скинути головоломку',()=>{guess=null;draw()}))}
  r.append(nav,box);draw()
 }
