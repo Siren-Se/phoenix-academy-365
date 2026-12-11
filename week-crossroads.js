@@ -103,7 +103,7 @@ function restoreDraft(raw){
 function makeStore(storage,scope,isCurrent){
  if(!storage||typeof scope!=='string'||!(/^(guest|account:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(scope))||typeof isCurrent!=='function')throw Error('Explicit Crossroads scope required');
  const key='phoenix-crossroads-v1:'+scope;
- return {load(){if(!isCurrent())return null;try{return JSON.parse(storage.getItem(key)||'null')}catch{return null}},save(d){if(!isCurrent())return false;try{storage.setItem(key,JSON.stringify(restoreDraft(d)));return true}catch{return false}},clear(){if(!isCurrent())return false;try{storage.removeItem(key);return true}catch{return false}}};
+ return {load(){if(!isCurrent())return null;try{const raw=JSON.parse(storage.getItem(key)||'null');return raw&&raw.version===1?restoreDraft(raw):null}catch{return null}},save(d){if(!isCurrent())return false;try{storage.setItem(key,JSON.stringify(restoreDraft(d)));return true}catch{return false}},clear(){if(!isCurrent())return false;try{storage.removeItem(key);return true}catch{return false}}};
 }
 function checkedReceipt(r){
  if(r===null)return null;
