@@ -209,7 +209,7 @@ const institutionNodes=[
  ['Аудит і нагляд','Перевіряють виконання, використання ресурсів і дотримання процедур; не замінюють суд.']
 ];
 function institutionMap(r,h){
- add(r,h,'Карта інституцій · Хто за що відповідає?','Схема вигаданого міста. У реальних правових системах компетенція органів відрізняється. Стрілки показують функціональні зв’язки, не ієрархію.');
+ add(r,h,'Карта інституцій · Хто за що відповідає?','Схема вигаданого міста. У реальних правових системах компетенція органів відрізняється. Лінії показують функціональні зв’язки, не ієрархію.');
  const svg=(t,a,x)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,String(v)));if(x!==undefined)e.textContent=x;return e};
  const art=svg('svg',{viewBox:'0 0 320 260',role:'img','aria-label':'Громадяни звертаються до ради, виконавчого органу й незалежного перегляду. Рада визначає правила для виконавчого органу; аудит і нагляд перевіряють виконання.'});
  art.style.width='100%';art.style.maxWidth='440px';art.style.display='block';art.style.margin='0 auto';art.append(svg('rect',{width:320,height:260,rx:12,fill:'#201d2b'}));
