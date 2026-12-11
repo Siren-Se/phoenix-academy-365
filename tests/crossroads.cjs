@@ -1,0 +1,16 @@
+/* Prototype: independent verification, no production progress or network calls. */
+function checkCrossroads(source,log=console.log){
+ const assert=(x,m)=>{if(!x)throw Error(m)};
+ class E{constructor(t){this.tag=t;this.children=[];this.style={};this.attrs={};this.textContent='';this.value=''}append(...x){this.children.push(...x)}replaceChildren(...x){this.children=x}setAttribute(k,v){this.attrs[k]=String(v)}}
+ const w={},doc={createElement:t=>new E(t)};new Function('window','document',source)(w,doc);
+ const api=w.PhoenixCrossroads,keys=[1,2,0,1,2,0,1];let complete=0;
+ for(let mask=0;mask<16384;mask++){let n=mask,answers=Array.from({length:7},()=>{const v=n%4;n=Math.floor(n/4);return v===3?null:v});const p=keys.filter((k,i)=>answers[i]===k).length;assert(api.progress(answers)===p,'Evidence progress');if(p===7)complete++;assert(api.verdict(answers,1,true,true)===(p===7),'Evidence gate')}
+ assert(complete===1,'Unique complete evidence state');
+ const expected=[[[-10,-20,false],[-10,20,false]],[[20,-25,false],[20,15,true]],[[45,-20,false],[45,20,true]]];
+ for(let p=0;p<3;p++)for(const received of [false,true]){const v=api.evaluate(p,received),x=expected[p][+received];assert([v.day1,v.day2,v.valid].join(',')===x.join(','),'Budget '+p+'/'+received);for(const contingency of [false,true])assert(api.verdict(keys,p,received,contingency)===(x[2]&&contingency),'Final conditions')}
+ const root=new E('div'),walk=n=>[n,...n.children.flatMap(walk)],has=t=>walk(root).some(n=>n.textContent===t),button=t=>{const n=walk(root).find(n=>n.tag==='button'&&n.textContent===t);assert(n,'Missing '+t);return n},options=()=>walk(root).filter(n=>n.className==='options').at(-1).children;
+ api.render(root);assert(button('Перейти до синтезу').disabled,'Initial gate');for(const [i,name] of api.facets().entries()){button(name).onclick();options()[(keys[i]+1)%3].onclick();assert(button('Перейти до синтезу').disabled,'Wrong choice blocks');options()[keys[i]].onclick();assert(has('Докази: '+(i+1)+'/7'),'Correct evidence')}
+ button('Перейти до синтезу').onclick();assert(button('Сформувати висновок').disabled,'Plan required');button('Б · Поетапне відкриття').onclick();assert(button('Сформувати висновок').disabled,'Contingency required');button('○ Записати резервну умову: якщо переказ не надійшов, не оплачувати другий етап').onclick();assert(!button('Сформувати висновок').disabled,'Valid plan');button('Надходження завтра: +40').onclick();assert(button('Сформувати висновок').disabled,'Missing transfer');button('Надходження завтра: 0').onclick();button('Сформувати висновок').onclick();assert(has('Перехрестя пройдено · навчальний протокол'),'Final');const area=walk(root).find(x=>x.tag==='textarea');assert(area.readOnly&&area.value.includes('Результат прототипу не є зарахованою місією'),'Export no credit');button('Розглянути інший маршрут').onclick();button('В · Відкласти відкриття').onclick();button('Сформувати висновок').onclick();assert(has('Перехрестя пройдено · навчальний протокол'),'Second valid ending');button('Почати справу заново').onclick();assert(has('Докази: 0/7')&&button('Перейти до синтезу').disabled,'Reset');
+ log('PASS Crossroads · 16,384 evidence states, 6 financial scenarios, 12 final conditions, 2 valid routes, UI gates, reset and export');
+}
+module.exports={checkCrossroads};
