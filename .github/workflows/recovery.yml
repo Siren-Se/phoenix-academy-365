@@ -77,6 +77,17 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f recovery/draft-crossroads-credit.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/draft-crossroads-credit.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-crossroads.sql
+      - name: Restore synthetic Crossroads receipt from logical backup
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d academy_rehearsal < recovery/ci-crossroads-backup-seed.sql
+          docker exec "$PG_CONTAINER" pg_dump -U postgres -d academy_rehearsal -Fc --no-owner > /tmp/phoenix-crossroads-ci.dump
+          docker exec "$PG_CONTAINER" createdb -U postgres phoenix_crossroads_restore
+          docker exec -i "$PG_CONTAINER" pg_restore --exit-on-error --no-owner -U postgres -d phoenix_crossroads_restore < /tmp/phoenix-crossroads-ci.dump
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d phoenix_crossroads_restore < recovery/ci-crossroads-backup-verify.sql
+          rm -f /tmp/phoenix-crossroads-ci.dump
       - name: Install age for synthetic archive test
         run: sudo apt-get update -qq && sudo apt-get install -y age
       - name: Test encrypted backup workflow with synthetic data
