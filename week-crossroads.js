@@ -17,37 +17,78 @@ const plans=[
 {title:'Б · Поетапне відкриття',costs:[40,45],main:false,review:true,accessible:true,label:true,reason:'Сьогодні доступний окремий перевірений простір і виправлена етикетка; завтра розширення лише після надходження та перевірки. Основна зала лишається закритою, доки її перевірку не завершено.'},
 {title:'В · Відкласти відкриття',costs:[15,65],main:false,review:true,accessible:true,label:true,reason:'Сьогодні готуємо доступні матеріали та пояснення; завтра оплачуємо підготовку лише після надходження. Нову дату визначаємо після перевірки, не обіцяємо відкриття наперед.'}
 ];
-function evaluate(index,received){
- const p=plans[index];if(!p)return null;const day1=60-p.costs[0],day2=day1+(received?40:0)-p.costs[1];
+// Dossiers unlock through evidence, never by time or random chance.
+const prerequisites=[[],[0],[1],[],[],[3,4],[1,5]];
+const links=[
+ {name:'Запечатаний журнал · 08:40',requires:[0,2],q:'Зістав свідчення і біологічні дані. Що вони дозволяють стверджувати?',options:['Данило винен через мовчання.','Причину збою та медичний стан не встановлено.','Хвилювання доводить причину збою.'],key:1,document:'Журнал: збій зафіксовано о 08:40, але запис не містить причини чи імені відповідального. Ірина просить зберегти записи для незалежного розгляду.',hints:['Відрізни спостереження від причинного висновку.','Ані мовчання, ані самозвіт не ідентифікують причину збою.']},
+ {name:'Акт огляду · Окрема зала',requires:[3,5],q:'Як перевірити можливість відкриття окремої зали, не порушуючи обмеження основної?',options:['Вважати всі зали перевіреними.','Відкрити основну, якщо грошей достатньо.','Знайти окремий акт огляду та перевірити кошти на цей маршрут.'],key:2,document:'Підписаний акт: окрема мала зала перевірена, доступний вхід підтверджено. Основна зала залишається закритою. За умовами вигаданого сценарію мала зала має власний дозвіл на використання.',hints:['Імплікація стосується лише основної зали.','Перевірка іншого простору та доступні ресурси — окремі умови.']},
+ {name:'Виправлений протокол · Версія 02',requires:[1,4,6],q:'Який документ одночасно враховує слова Міри, музейну точність і підзвітність?',options:['Доступна етикетка копії, мотиви рішення, захист зайвих приватних даних і канал перегляду.','Необмежена публікація всіх приватних записів.','Приховати етикетку та підстави рішення.'],key:0,document:'Міра та Назар погодили навчальну етикетку копії, доступний текст, вилучення недоречних персональних даних, письмові мотиви та незалежний канал перегляду. Остаточний маршрут ще має обрати учасник.',hints:['Відкритість не означає публікацію всього.','Зістав історичний статус предмета, вимоги доступності та процедуру оскарження.']}
+];
+const hints=[
+ ['Риса — типова тенденція в різних ситуаціях.','Один епізод не встановлює ані рису, ані причину збою.'],
+ ['Спочатку перевір, що означає «так».','Не підміняй слова Міри висновком про закриття назавжди.'],
+ ['Що реально вимірювали?','Самозвіт про емоції не вимірює хімічний сигнал.'],
+ ['Відніми мінімальний резерв від доступних сьогодні коштів.','Майбутній переказ не додається до сьогоднішнього залишку.'],
+ ['Розрізняй предмет, копію та історичну подію.','Декрет і відкриття пам’ятки мають різні дати.'],
+ ['Спробуй modus tollens: P → Q, ¬Q.','Умова не поширюється на інші приміщення.'],
+ ['Більшість не скасовує права.','Потрібні мотиви, компетенція, доступність і незалежний перегляд.']
+];
+function solved(answers,i){return Number.isInteger(i)&&i>=0&&i<7&&answers[i]===dossiers[i].key&&prerequisites[i].every(j=>solved(answers,j))}
+function available(answers,i){return Number.isInteger(i)&&i>=0&&i<7&&prerequisites[i].every(j=>solved(answers,j))}
+function linkAvailable(answers,i){return !!links[i]&&links[i].requires.every(j=>solved(answers,j))}
+function linkSolved(answers,hidden,i){return linkAvailable(answers,i)&&hidden[i]===links[i].key}
+function progress(answers){return dossiers.filter((d,i)=>solved(answers,i)).length}
+function hiddenProgress(answers,hidden){return links.filter((d,i)=>linkSolved(answers,hidden,i)).length}
+function normalize(answers,hidden){for(let i=0;i<7;i++)if(!available(answers,i))answers[i]=null;for(let i=0;i<3;i++)if(!linkAvailable(answers,i))hidden[i]=null}
+function evaluate(index,received,contingency=false){
+ const p=plans[index];if(!p||!Number.isInteger(index))return null;
+ const paused=!received&&contingency===true&&index!==0,day1=60-p.costs[0],secondPayment=paused?0:p.costs[1],day2=day1+(received?40:0)-secondPayment;
  const checks=[['Резерв після першого дня',day1>=10],['Резерв після другого дня',day2>=10],['Основна зала не відкривається без перевірки',!p.main],['Доступний формат і захист приватності',p.accessible],['Етикетка позначає копію',p.label],['Підзвітність і незалежний перегляд',p.review]];
- return {day1,day2,checks,valid:checks.every(x=>x[1])};
+ return {day1,day2,secondPayment,paused,checks,valid:checks.every(x=>x[1])};
 }
-function progress(answers){return dossiers.filter((d,i)=>answers[i]===d.key).length}
-function verdict(answers,index,received,contingency){const result=evaluate(index,received);return !!result&&progress(answers)===7&&result.valid&&contingency===true}
+function verdict(answers,hidden,index,received,contingency){const result=evaluate(index,received,contingency);return !!result&&progress(answers)===7&&hiddenProgress(answers,hidden)===3&&result.valid&&contingency===true}
 const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n};
 const btn=(t,fn)=>{const n=el('button','',t);n.type='button';n.onclick=fn;return n};
+const speech=(who,body)=>{const d=el('div','brain-card');d.append(el('p','eyebrow',who),el('p','',body));return d};
+function mapVisual(answers,hidden){
+ const root=el('div','brain-card');root.append(el('h4','','Карта розслідування · десять вузлів'));
+ const make=(t,a,x)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',t);Object.entries(a).forEach(([k,v])=>n.setAttribute(k,String(v)));if(x!==undefined)n.textContent=x;return n};
+ const svg=make('svg',{viewBox:'0 0 320 350',role:'img','aria-label':'Карта доказів: '+progress(answers)+'/7 досьє, '+hiddenProgress(answers,hidden)+'/3 прихованих документів'});svg.style.width='100%';svg.style.maxWidth='440px';svg.style.display='block';svg.style.margin='0 auto';svg.append(make('rect',{width:320,height:350,rx:12,fill:'#211e2d'}));
+ const points=[[55,35],[55,113],[55,191],[160,35],[265,35],[212,113],[156,191],[48,300],[160,300],[272,300]];
+ function edge(a,b,active,dash){let [x,y]=points[a],[X,Y]=points[b];svg.append(make('line',{x1:x,y1:y,x2:X,y2:Y,stroke:active?'#c8e7de':'#706a80','stroke-width':active?2.5:1.5,'stroke-dasharray':dash?'4 5':'none'}))}
+ prerequisites.forEach((p,i)=>p.forEach(j=>edge(j,i,solved(answers,j)&&available(answers,i),false)));links.forEach((l,i)=>l.requires.forEach(j=>edge(j,i+7,linkAvailable(answers,i),true)));
+ points.forEach(([x,y],i)=>{const isHidden=i>=7,done=isHidden?linkSolved(answers,hidden,i-7):solved(answers,i),ready=isHidden?linkAvailable(answers,i-7):available(answers,i),color=isHidden?'#e5c68e':colors[i];svg.append(make('circle',{cx:x,cy:y,r:isHidden?24:23,fill:done?color:'#302b40',stroke:ready?color:'#706a80','stroke-width':done?3:1.5}));svg.append(make('text',{x,y:y+4,'text-anchor':'middle',fill:done?'#191720':'#f4ecdc','font-size':12,'font-weight':700},(isHidden?'Д':'')+String(isHidden?i-6:i+1)+(done?' ✓':'')))});
+ root.append(svg,el('p','mini','1–7: грані. Д1–Д3: запечатані документи. Суцільні лінії — передумови; пунктирні — зіставлення. Кнопки нижче відкривають доступні вузли.'));return root
+}
 function render(root){
- let answers=Array(7).fill(null),selected=0,plan=null,received=true,contingency=false,phase='evidence';const out=el('div','brain-card');out.setAttribute('aria-live','polite');root.replaceChildren(el('p','eyebrow','PHOENIX · ОПЕРАЦІЯ 02 · ПРОТОТИП'),el('h3','','Перехрестя · Архів на межі'),el('p','','До відкриття архіву залишилася доба. Після технічного збою містом ширяться чутки. Віднови сім доказів, а потім підготуй рішення, яке витримує їхню спільну перевірку. Усі дані та персонажі вигадані.'),out);
+ let answers=Array(7).fill(null),hidden=Array(3).fill(null),hintCounts=Array(10).fill(0),selected=0,plan=null,received=true,contingency=false,phase='evidence';const out=el('div','brain-card');out.setAttribute('aria-live','polite');
+ root.replaceChildren(el('p','eyebrow','PHOENIX · ОПЕРАЦІЯ 02 · ПРОТОТИП'),el('h3','','Перехрестя · Архів на межі'),speech('ЛЕЯ · 09:00','До відкриття архіву залишилася доба. Технічний збій розділив раду. Три свідчення доступні одразу: поведінка Данила, касовий журнал і музейна етикетка. Обирай, з чого почати; інші вузли відкриються, коли матимеш підстави.'),el('p','mini','Усі персонажі, документи й суми вигадані. Підказки не знижують результат. Прогрес цієї чернетки зберігається лише під час поточного перегляду.'),out);
  function draw(){
- out.replaceChildren();out.append(el('p','eyebrow','Докази: '+progress(answers)+'/7'));
+ out.replaceChildren();out.append(el('p','eyebrow','Докази: '+progress(answers)+'/7'),el('p','mini','Приховані документи: '+hiddenProgress(answers,hidden)+'/3'));
  if(phase==='evidence'){
- const tabs=el('div','options');facets.forEach((name,i)=>{const b=btn(name+(answers[i]===dossiers[i].key?' ✓':''),()=>{selected=i;draw()});b.style.borderColor=colors[i];b.setAttribute('aria-pressed',String(i===selected));tabs.append(b)});out.append(tabs);const d=dossiers[selected];out.append(el('h3','',d.title),el('p','',d.story));const doc=el('div','brain-card');doc.append(el('h4','','Матеріали справи'));d.docs.forEach(x=>doc.append(el('p','',x)));out.append(doc);
- const opts=el('div','options');d.choices.forEach((x,i)=>{const b=btn(x,()=>{answers[selected]=i;draw()});b.setAttribute('aria-pressed',String(answers[selected]===i));opts.append(b)});out.append(opts);
- if(answers[selected]!==null){out.append(el('p','notice',d.feedback[answers[selected]]));if(answers[selected]===d.key)out.append(el('p','','Доказ відновлено: '+d.finding))}
- const next=btn('Перейти до синтезу',()=>{if(progress(answers)===7){phase='plan';draw()}});next.disabled=progress(answers)!==7;out.append(next);return
+ out.append(mapVisual(answers,hidden));const tabs=el('div','options');
+ facets.forEach((name,i)=>{const ready=available(answers,i),done=solved(answers,i),b=btn(name+(done?' ✓':ready?'':' · закрито'),()=>{if(available(answers,i)){selected=i;draw()}});b.disabled=!ready;b.style.borderColor=colors[i];b.setAttribute('aria-pressed',String(i===selected));b.setAttribute('aria-label',name+' · '+(done?'відновлено':ready?'доступно':'закрито, потрібно '+prerequisites[i].filter(j=>!solved(answers,j)).map(j=>facets[j]).join(', ')));tabs.append(b)});out.append(tabs);
+ const sealed=el('div','options');links.forEach((l,i)=>{const ready=linkAvailable(answers,i),done=linkSolved(answers,hidden,i),b=btn('Д'+(i+1)+' · '+(ready?l.name:'Запечатано')+(done?' ✓':''),()=>{if(linkAvailable(answers,i)){selected=i+7;draw()}});b.disabled=!ready;b.setAttribute('aria-pressed',String(selected===i+7));b.setAttribute('aria-label','Документ '+(i+1)+' · '+(done?'відкрито':ready?l.name:'потрібні '+l.requires.filter(j=>!solved(answers,j)).map(j=>facets[j]).join(', ')));sealed.append(b)});out.append(sealed);
+ const secret=selected>=7,i=secret?selected-7:selected,d=secret?links[i]:dossiers[i];out.append(el('h3','',secret?d.name:d.title),el('p','',secret?d.q:d.story));
+ if(!secret){const doc=el('div','brain-card');doc.append(el('h4','','Матеріали справи'));d.docs.forEach(x=>doc.append(el('p','',x)));out.append(doc)}
+ const opts=el('div','options');(secret?d.options:d.choices).forEach((x,j)=>{const b=btn(x,()=>{if(secret){if(!linkAvailable(answers,i))return;hidden[i]=j}else{if(!available(answers,i))return;answers[i]=j}normalize(answers,hidden);draw()});b.setAttribute('aria-pressed',String((secret?hidden[i]:answers[i])===j));opts.append(b)});out.append(opts);
+ const choice=secret?hidden[i]:answers[i];if(choice!==null){if(secret){out.append(el('p','notice',choice===d.key?'Документ розшифровано.':'Зістав відновлені докази ще раз.'));if(choice===d.key)out.append(speech('ВІДКРИТО · ДОКУМЕНТ '+(i+1),d.document))}else{out.append(el('p','notice',d.feedback[choice]));if(choice===d.key)out.append(speech('ВІДНОВЛЕНО · '+facets[i],d.finding))}}
+ const h=secret?d.hints:hints[i],count=hintCounts[selected];const hintButton=btn(count===0?'Підказка 1 · Напрямок':'Підказка 2 · Зіставлення',()=>{hintCounts[selected]=Math.min(2,hintCounts[selected]+1);draw()});hintButton.disabled=count===2;out.append(hintButton);for(let j=0;j<count;j++)out.append(el('p','notice','Підказка '+(j+1)+': '+h[j]));
+ const next=btn('Перейти до синтезу',()=>{if(progress(answers)===7&&hiddenProgress(answers,hidden)===3){phase='plan';draw()}});next.disabled=progress(answers)!==7||hiddenProgress(answers,hidden)!==3;out.append(next);return
  }
  if(phase==='plan'){
- out.append(el('h3','','Оперативний стіл · Обери маршрут'));const findings=el('details','brain-card');findings.append(el('summary','','Сім відновлених доказів'));dossiers.forEach((d,i)=>findings.append(el('p','',facets[i]+': '+d.finding)));out.append(findings,el('p','','Порівняй три плани. Можна змінювати умову надходження коштів і перевіряти наслідки. Не плутай навчальний сценарій із реальною фінансовою чи правовою порадою.'));
+ out.append(speech('ЛЕЯ · РАДА ЗІБРАЛАСЯ','Тепер у тебе є не лише сім висновків, а й три документи, які пов’язують їх. Причина збою не встановлена. Не видавай припущення за викриття. Порівняй маршрути, а потім перевір, що станеться без переказу.'),el('h3','','Оперативний стіл · Обери маршрут'));const findings=el('details','brain-card');findings.append(el('summary','','Десять матеріалів справи'));dossiers.forEach((d,i)=>findings.append(el('p','',facets[i]+': '+d.finding)));links.forEach(d=>findings.append(el('p','',d.name+': '+d.document)));out.append(findings);
  const options=el('div','options');plans.forEach((p,i)=>{const b=btn(p.title,()=>{plan=i;draw()});b.setAttribute('aria-pressed',String(plan===i));options.append(b)});out.append(options);
  const funds=btn(received?'Надходження завтра: +40':'Надходження завтра: 0',()=>{received=!received;draw()});funds.setAttribute('aria-pressed',String(received));out.append(funds);
- if(plan!==null){const p=plans[plan],r=evaluate(plan,received);out.append(el('p','',p.reason),el('p','','Витрати: день 1 — '+p.costs[0]+'; день 2 — '+p.costs[1]),el('p','','Залишки: день 1 — '+r.day1+'; день 2 — '+r.day2));r.checks.forEach(([name,ok])=>out.append(el('p','', (ok?'✓ ':'○ ')+name)));out.append(el('p','notice',r.valid?'План відповідає умовам моделі.':'За заданих умов план не можна затвердити. Якщо переказ не надійшов, відклади другий платіж і переглянь план.'))}
  const cb=btn((contingency?'✓ ':'○ ')+'Записати резервну умову: якщо переказ не надійшов, не оплачувати другий етап',()=>{contingency=!contingency;draw()});cb.setAttribute('aria-pressed',String(contingency));out.append(cb);
- const finalize=btn('Сформувати висновок',()=>{if(verdict(answers,plan,received,contingency)){phase='final';draw()}});finalize.disabled=!verdict(answers,plan,received,contingency);out.append(finalize,btn('Повернутися до доказів',()=>{phase='evidence';draw()}));return
+ if(plan!==null){const p=plans[plan],r=evaluate(plan,received,contingency);out.append(el('p','',p.reason),el('p','','Витрати: день 1 — '+p.costs[0]+'; день 2 — '+r.secondPayment),el('p','','Залишки: день 1 — '+r.day1+'; день 2 — '+r.day2));r.checks.forEach(([name,ok])=>out.append(el('p','', (ok?'✓ ':'○ ')+name)));out.append(el('p','notice',r.valid?(r.paused?'Резервний сценарій: другий платіж відкладено. Розширення чи відкриття не обіцяємо.':'План відповідає умовам моделі.'):'За заданих умов план не можна затвердити. Переглянь маршрут або резервну умову.'))}
+ const finalize=btn('Сформувати висновок',()=>{if(verdict(answers,hidden,plan,received,contingency)){phase='final';draw()}});finalize.disabled=!verdict(answers,hidden,plan,received,contingency);out.append(finalize,btn('Повернутися до доказів',()=>{phase='evidence';draw()}));return
  }
- const p=plans[plan];out.append(el('h3','','Перехрестя пройдено · навчальний протокол'),el('p','','Лея: «Ти не шукав винного за ярликом. Ти відновив зміст, перевірив умови, ресурси, історію та право. Рішення стало сильнішим від усіх семи перспектив».'));
- const area=el('textarea');area.rows=12;area.readOnly=true;area.setAttribute('aria-label','Протокол Перехрестя для копіювання');area.value=['ОПЕРАЦІЯ «ПЕРЕХРЕСТЯ» · навчальна справа',...dossiers.map((d,i)=>facets[i]+': '+d.finding),'Маршрут: '+p.title,p.reason,'Резервна умова: за відсутності надходження не оплачувати другий етап; переглянути план.','Результат прототипу не є зарахованою місією чи відзнакою.'].join('\n');out.append(area,el('p','notice','Майбутня відзнака: «Майстер семи перспектив». У прототипі результат не зберігається та не зараховується.'),btn('Розглянути інший маршрут',()=>{phase='plan';draw()}),btn('Почати справу заново',()=>{answers=Array(7).fill(null);selected=0;plan=null;received=true;contingency=false;phase='evidence';draw()}));
+ const p=plans[plan],r=evaluate(plan,received,contingency),ending=plan===1?(r.paused?'Мала зала відкрита · розширення відкладено':'Мала зала відкрита · підготовка триває'):(r.paused?'Архів відкладено · фінансування очікується':'Архів відкладено · підготовку профінансовано');
+ out.append(el('h3','','Перехрестя пройдено · навчальний протокол'),speech('ФІНАЛ · '+ending,plan===1?'Міра зустрічає відвідувачів у малій залі. Основна зала закрита до підтвердженої перевірки.':'Данило публікує пояснення про відкладення. Учасники отримують доступні матеріали, а дата відкриття залежить від перевірки.'),speech('ЛЕЯ','Ти не шукав винного за ярликом. Ти відновив зміст, перевірив умови, ресурси, історію та право. Рішення стало сильнішим від усіх семи перспектив.'));
+ const area=el('textarea');area.rows=14;area.readOnly=true;area.setAttribute('aria-label','Протокол Перехрестя для копіювання');area.value=['ОПЕРАЦІЯ «ПЕРЕХРЕСТЯ» · навчальна справа',...dossiers.map((d,i)=>facets[i]+': '+d.finding),...links.map(d=>d.name+': '+d.document),'Маршрут: '+p.title,'Фінал: '+ending,'Залишки: '+r.day1+' / '+r.day2,'Другий платіж: '+r.secondPayment,'Резервна умова: за відсутності надходження не оплачувати другий етап; переглянути план.','Причина збою не встановлена.','Результат прототипу не є зарахованою місією чи відзнакою.'].join('\n');out.append(area,el('p','notice','Майбутня відзнака: «Майстер семи перспектив». У прототипі результат не зберігається та не зараховується.'),btn('Розглянути інший маршрут',()=>{phase='plan';draw()}),btn('Почати справу заново',()=>{answers=Array(7).fill(null);hidden=Array(3).fill(null);hintCounts=Array(10).fill(0);selected=0;plan=null;received=true;contingency=false;phase='evidence';draw()}));
  }
  draw()
 }
-window.PhoenixCrossroads={render,evaluate,progress,verdict,facets:()=>facets.slice()};
+window.PhoenixCrossroads={render,evaluate,progress,hiddenProgress,available,linkAvailable,normalize,verdict,facets:()=>facets.slice()};
 })();
