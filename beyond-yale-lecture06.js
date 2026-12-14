@@ -71,13 +71,13 @@ const advanced=[
 ];
 function exercise(r,title,prompt,options){
  section(r,title,prompt);const g=el('div','brain-lab'),row=el('div','options'),out=el('p','notice','Обери варіант, щоб перевірити міркування.');out.setAttribute('role','status');
- options.forEach(([label,why],i)=>{const b=button(label,()=>{row.children.forEach?row.children.forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j))):[...row.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));out.textContent=why});b.setAttribute('aria-pressed','false');row.append(b)});
+ options.forEach(([label,why],i)=>{const b=button(label,()=>{[...row.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));out.textContent=why});b.setAttribute('aria-pressed','false');row.append(b)});
  g.append(row,out);r.append(g);
 }
 function phonemes(r){
  section(r,'01 · Фонемний контраст','Обери мінімальну пару. Це текстова модель фонемного розрізнення, а не аудіометрія чи перевірка слуху.');
  const g=el('div','brain-lab'),row=el('div','options'),out=el('div','brain-card');out.setAttribute('aria-live','polite');
- const pairs=[['бік / пік','/б/ → /п/','Один контраст на початку змінює значення.'],['коза / коса','/з/ → /с/','Один контраст усередині слова змінює значення.'],['дім / дим','/і/ → /и/','Контраст голосних; написання допомагає показати різницю, але не є самою фонемою.']];
+ const pairs=[['бік / пік','/б/ → /п/','Один контраст на початку змінює значення.'],['коза / коса','/з/ → /с/','Один контраст усередині слова змінює значення.'],['лук / лак','/у/ → /а/','Контраст голосних; написання допомагає показати різницю, але не є самою фонемою.']];
  const buttons=pairs.map(([name],i)=>button(name,()=>draw(i)));function draw(i){buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));out.replaceChildren(el('h4','',pairs[i][0]),el('p','eyebrow',pairs[i][1]),el('p','',pairs[i][2]))}
  row.append(...buttons);g.append(row,out);r.append(g);draw(0);
 }
@@ -107,7 +107,7 @@ function recursion(r){
  const g=el('div','brain-lab'),out=el('div','brain-card'),row=el('div','options');out.setAttribute('aria-live','polite');
  let frames=[];const prefixes=['Я знаю, що','Марта думає, що','Він припускає, що','Ми чули, що','Вона сказала, що','Ти пам’ятаєш, що'];
  const add=button('Додати вкладення',()=>{if(frames.length<6){frames.unshift(prefixes[frames.length]);draw()}}),remove=button('Прибрати вкладення',()=>{if(frames.length){frames.shift();draw()}}),reset=button('Скинути речення',()=>{frames=[];draw()});
- function draw(){let s='Оля читає';for(const prefix of [...frames].reverse())s=prefix+' '+s[0].toLocaleLowerCase('uk-UA')+s.slice(1);s=s.replace(/що оля/g,'що Оля').replace(/що марта/g,'що Марта');out.replaceChildren(el('p','eyebrow','Рівень вкладення: '+frames.length+' / 6'),el('h4','',s+'.'),el('p','mini muted','Кожне нове правило використовує попереднє речення як складову.'));add.disabled=frames.length===6;remove.disabled=frames.length===0;reset.disabled=frames.length===0}
+ function draw(){let s='Оля читає';for(const prefix of [...frames].reverse())s=prefix+' '+(/^(Оля|Марта)\b/u.test(s)||s.startsWith('Оля ')||s.startsWith('Марта ')?s:s[0].toLocaleLowerCase('uk-UA')+s.slice(1));out.replaceChildren(el('p','eyebrow','Рівень вкладення: '+frames.length+' / 6'),el('h4','',s+'.'),el('p','mini muted','Кожне нове правило використовує попереднє речення як складову.'));add.disabled=frames.length===6;remove.disabled=frames.length===0;reset.disabled=frames.length===0}
  row.append(add,remove,reset);g.append(out,row);r.append(g);draw();
 }
 function context(r){
