@@ -6,7 +6,7 @@ const {register,helpers:{el,section,note,link,cards,optional}}=window.PhoenixBey
 const key='yale-psyc-110/lecture-6';
 const glossary=[
  ['Мова · language','Система знаків і закономірностей їх поєднання, за допомогою якої можна передавати значення. Не тотожна мовленню.'],
- ['Мовлення · speech','Усне втілення мови; природна жестова мова не потребує звукового каналу.'],
+ ['Усне мовлення · speech','Звукове втілення мови; природна жестова мова не потребує звукового каналу.'],
  ['Мовна продуктивність · productivity','Здатність створювати й розуміти нові висловлення з наявних одиниць та правил.'],
  ['Фонетика · phonetics','Вивчення фізичних і артикуляційних властивостей звуків мовлення.'],
  ['Фонологія · phonology','Вивчення системи контрастів і закономірностей звукової або жестової форми мови.'],
@@ -50,7 +50,7 @@ source:r=>{
  section(r,'Офіційна лекція Yale','Paul Bloom · PSYC 110: Introduction to Psychology · Spring 2007. Lecture 6: How Do We Communicate?: Language in the Brain, Mouth and the Hands.','Український переклад і авторські матеріали PHOENIX відокремлені. Права сторонніх записів, книжок та ілюстрацій не передаються автоматично.');
  link(r,'Сторінка лекції та оригінальна стенограма','https://oyc.yale.edu/psychology/psyc-110/lecture-6');
  link(r,'Умови Open Yale Courses','https://oyc.yale.edu/terms');
- section(r,'Читання за програмою (бібліографічні орієнтири)','Peter Gray, Psychology, 5th ed., chapter 11. Steven Pinker, The Language Instinct, уривок у The Norton Psychology Reader. Mark C. Baker, The Atoms of Language, уривок у тому самому збірнику. Перед публікацією звірити призначені сторінки з офіційним списком Yale; повні тексти сторонніх книжок не включено.');
+ section(r,'Читання за програмою (бібліографічні орієнтири)','Peter Gray, Psychology, 5th ed., chapter 11. Steven Pinker, The Language Instinct: How the Mind Creates Language, in The Norton Psychology Reader (ed. Gary Marcus, 2006), pp. 97–107. Mark C. Baker, The Atoms of Language: The Mind’s Hidden Rules of Grammar, у тому самому збірнику, pp. 108–114. Перелік і сторінки звірено з офіційним розділом Assignment Yale. Повні тексти сторонніх книжок не включено.');
 },
 outline:r=>{
  section(r,'Навчальні результати','Після лекції поясни продуктивність людської мови, розрізни фонологію, морфологію та синтаксис, проаналізуй роль контексту у сприйнятті, порівняй біологічні передумови й досвід та поясни вікові закономірності мовного розвитку.');
