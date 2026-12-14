@@ -144,6 +144,14 @@ function memory(r){choicePanel(r,'07 · Атлас пам’яті','Обери 
  ['Ретроградна','Вигаданий пацієнт має труднощі з пригадуванням давніх подій.','Не означає обов’язкової втрати всіх знань.'],
  ['Антероградна','Вигаданий пацієнт має труднощі з формуванням нових довготривалих спогадів.','Не означає обов’язкової втрати всіх видів навчання.']
  ])}
+function searchLab(r){
+ section(r,'08 · Візуальний пошук','Знайди ціль у полі з 24 символів. Порівняй пошук за кольором, формою та їх поєднанням. У кожному режимі нове випадкове розташування; це демонстрація, не вимір норми уваги. Якщо розрізняти кольори складно, обери пошук за формою.');
+ const box=el('div','brain-lab'),nav=el('div','options'),grid=el('div',''),out=el('p','notice',''),goal=el('p','eyebrow','');grid.style.display='grid';grid.style.gridTemplateColumns='repeat(6,minmax(0,1fr))';grid.style.gap='4px';out.setAttribute('role','status');
+ let mode=0,gen=0;const modes=['За кольором','За формою','Поєднання ознак'];const targets=['Знайди синє коло серед темних кіл.','Знайди коло серед хрестиків.','Знайди синє коло серед синіх хрестиків і темних кіл.'];const bs=modes.map((s,i)=>button(s,()=>{mode=i;draw()})),reset=button('Нове поле пошуку',draw);
+ function draw(){const g=++gen;let attempts=0,found=false;bs.forEach((b,i)=>b.setAttribute('aria-pressed',String(mode===i)));goal.textContent=targets[mode];out.textContent='Спроб: 0';grid.replaceChildren();const cells=shuffle([{shape:'○',blue:mode!==1,target:true},...Array.from({length:23},(_,i)=>({shape:mode===0?'○':mode===1?'×':i%2?'○':'×',blue:mode===2&&i%2===0,target:false}))]);cells.forEach(c=>{const b=button(c.shape,()=>{if(g!==gen||found)return;attempts++;if(c.target){found=true;out.textContent='Ціль знайдено. Спроб: '+attempts+'. Порівнюй умови, а не оцінюй свої здібності за однією спробою.';[...grid.children].forEach(x=>x.disabled=true)}else{b.disabled=true;out.textContent='Це не ціль. Спроб: '+attempts;}});b.style.color=c.blue?'#174ab6':'#333333';b.style.background='#ffffff';b.style.fontSize='1.25rem';b.style.padding='3px';b.style.minHeight='44px';b.setAttribute('aria-label',(c.blue?'Синій':'Темний')+' символ: '+(c.shape==='○'?'коло':'хрестик'));grid.append(b)})}
+ nav.append(...bs,reset);box.append(nav,goal,grid,out,el('p','mini muted','Режими різняться ознаками; кількість елементів однакова. Відсутній контроль рухів очей, часу й дисплея. Текстові підказки для доступності не відтворюють візуальний пошук.'));r.append(box);draw()
+}
+
 const cases=[
  ['Спостереження','Два однакові квадрати на різних фонах виглядають по-різному. Що вимірюємо?',['Геометрію і задані RGB окремо від суб’єктивного враження','Інтелект учасника','Тільки довіру до власних очей'],0,'Розділи стимул і сприйняту властивість.'],
  ['Альтернатива','У неузгодженій пробі Струпа відповіді повільніші. Що могло вплинути?',['Лише діагноз','Порядок проб, практика або спосіб відповіді','Тільки колір корпусу телефона'],1,'Порядок та умови виконання можуть змішуватися з цільовою змінною.'],
@@ -151,7 +159,7 @@ const cases=[
  ['Висновок','Один спогад змінився, хоча людина впевнена в ньому. Який висновок?',['Впевненість не гарантує стабільності; точність потребує незалежної перевірки','Людина свідомо бреше','Усі спогади завжди хибні'],0,'Не плутай зміну звіту з наміром або доведеною неправдивістю.']
 ];
 function capstone(r){
- section(r,'08 · Підсумковий практикум','Чотири кроки: спостереження, альтернатива, контроль і висновок. Локальна вправа без XP та серверного зарахування.');
+ section(r,'09 · Підсумковий практикум','Чотири кроки: спостереження, альтернатива, контроль і висновок. Локальна вправа без XP та серверного зарахування.');
  const box=el('div','brain-lab'),nav=el('div','options'),pane=el('div','brain-card'),out=el('div','brain-card'),status=el('p','eyebrow','');status.setAttribute('role','status');out.setAttribute('aria-live','polite');let active=0,answers=Array(4).fill(null),shown=false,gen=0;const steps=cases.map(([name],i)=>button('Крок '+(i+1)+' · '+name,()=>{active=i;draw()})),finish=button('Перевірити практикум',()=>{if(!answers.includes(null)){shown=true;draw()}}),reset=button('Скинути практикум',()=>{active=0;answers=Array(4).fill(null);shown=false;draw()});
  function draw(){const g=++gen,[name,q,opts,correct,why]=cases[active],count=answers.filter(x=>x!==null).length;status.textContent='Виконано: '+count+' / 4';steps.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));pane.replaceChildren(el('h4','',name),el('p','',q));const row=el('div','options');opts.forEach((label,i)=>{const b=button(label,()=>{if(g!==gen)return;answers[active]=i;shown=false;draw()});b.setAttribute('aria-pressed',String(answers[active]===i));row.append(b)});pane.append(row);if(answers[active]!==null)pane.append(el('p','notice',(answers[active]===correct?'Обґрунтовано. ':'Варто уточнити. ')+why));finish.disabled=count!==4;out.replaceChildren();if(shown){out.append(el('h4','','Результат практикуму: '+answers.filter((a,i)=>a===cases[i][3]).length+' / 4'));cases.forEach(([name,q,opts,correct,why],i)=>out.append(el('b','',name),el('p','','Твій вибір: '+opts[answers[i]]),el('p','','Пояснення: '+why)))}}
  nav.append(...steps,finish,reset);box.append(status,nav,pane,out);r.append(box);draw()
@@ -198,9 +206,9 @@ science:r=>{
  section(r,'Мініаудит доказів','Відокрем метод, спостереження, інтерпретацію й обмеження кожної картки. Порівняй два конкуруючі пояснення та запропонуй контрольну умову.');
 },
 lab:r=>{
- note(r,'Вісім авторських навчальних вправ, без діагностики, камери, мікрофона чи збереження локальних відповідей. Основний маршрут 02–06 та 08; 01 і 07 можна відкрити для повторення.');
+ note(r,'Дев’ять авторських навчальних вправ, без діагностики, камери, мікрофона чи збереження локальних відповідей. Основний маршрут 02–06 та 09; 01, 07 і 08 можна відкрити додатково.');
  lightness(r);ponzo(r);gestalt(r);stroop(r);change(r);
- optional(r,'Додатково · сигнали тварин та атлас пам’яті',b=>{signals(b);memory(b)});
+ optional(r,'Додатково · сигнали, атлас пам’яті та візуальний пошук',b=>{signals(b);memory(b);searchLab(b)});
  capstone(r);
 },
 quiz:(r,o)=>{note(r,'15 основних запитань і 5 поглиблених кейсів. Рекомендована ціль 70%; без XP.');renderPractice(r,key,'basic',o?.onScore);optional(r,'Поглиблені кейси',b=>renderPractice(b,key,'advanced',o?.onScore));section(r,'Рефлексія','Опиши різницю між фізичним стимулом, сприйняттям, увагою та спогадом. Запропонуй контрольну умову і назви обмеження власного висновку.');}
