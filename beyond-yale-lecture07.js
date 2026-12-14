@@ -1,8 +1,8 @@
 /* PHOENIX academic supplements, separate from Yale transcript.
-   Draft: source, outline, science; lab and practice not yet registered. */
+   Draft: all five learning sections registered; not yet integrated. */
 (function(){
 'use strict';
-const {register,helpers:{el,section,note,link,cards,optional}}=window.PhoenixBeyondContent;
+const {register,renderPractice,helpers:{el,section,note,link,button,cards,optional}}=window.PhoenixBeyondContent;
 const key='yale-psyc-110/lecture-7';
 const glossary=[
 ['Комунікація · communication','Передавання інформації або вплив сигналу на поведінку отримувача.'],
@@ -61,6 +61,102 @@ const studies=[
 ['Baddeley · 2012','Чому тимчасове зберігання не вичерпує робочу пам’ять?','Теоретичний огляд багатокомпонентного підходу та пов’язаних експериментальних результатів.','Робоча пам’ять підтримує тимчасове утримання й опрацювання. Існують конкурентні моделі; огляд не встановлює універсального обсягу для кожної людини.','https://pubmed.ncbi.nlm.nih.gov/21961947/']
 ];
 function study(r,i){const [name,q,method,result,url]=studies[i];optional(r,'Дослідження · '+name,b=>{section(b,'Дослідницьке питання',q);section(b,'Метод',method);section(b,'Висновок та обмеження',result);link(b,'Першоджерело / анотація',url)})}
+const basic=[
+ ['Чим відрізняється структурована комбінація сигналів від доведеної людської граматики?',['Комбінація не обов’язково підтримує необмежену продуктивність і рекурсію','Будь-які два сигнали вже є рекурсивним реченням','Структурована комбінація не має значення'],0,'Потрібно окремо перевіряти значення компонентів, правила поєднання та продуктивність.'],
+ ['Яке твердження відповідає мовній відносності, але не сильному детермінізму?',['Без певного слова неможлива жодна відповідна думка','Мовний досвід може впливати на виконання конкретного завдання','Мова ніколи не пов’язана з мисленням'],1,'Можливий вплив на когнітивні завдання не означає, що мова визначає всі думки.'],
+ ['Що коректно порівнювати в дослідженні багатомовності?',['Лише кількість слів однією мовою без урахування досвіду','Лише праворукість','Відповідні мовні навички, доступ до кожної мови та умови навчання'],2,'Словник і темп засвоєння конкретних умінь залежать від мовного досвіду.'],
+ ['Чому двовимірне зображення не визначає однозначно тривимірну сцену?',['Різні тривимірні об’єкти можуть створити ту саму проєкцію','Зображення на сітківці не містить жодної інформації','Просторове сприйняття можливе лише завдяки мові'],0,'Для вибору інтерпретації потрібні додаткові ознаки й обмеження.'],
+ ['Два однакові сірі квадрати мають різний фон. Що може відрізнятися?',['Їхні задані цифрові значення RGB','Сприйнята світлота','Кількість пікселів у центральних квадратах'],1,'Контекст може змінити сприйняття без зміни заданого кольору центрального стимулу.'],
+ ['Який принцип групування ілюструють однакові точки, розміщені тісними рядами?',['Конвергенцію','Інтерференцію','Близькість'],2,'Відстань між елементами може сприяти їх об’єднанню.'],
+ ['Яка ознака глибини спирається на відмінність зображень двох очей?',['Бінокулярна диспаратність','Градієнт текстури','Перекривання'],0,'Диспаратність використовує різницю між відповідними зображеннями двох очей.'],
+ ['В ілюзії Понцо два відрізки мають однакову довжину. Чому один може здаватися довшим?',['Він фізично змінюється після показу','Контекст перспективи може впливати на оцінку розміру','Учасник забув колір лінії'],1,'Перспектива є одним із пояснювальних чинників; вимірювання геометрії відрізняється від враження.'],
+ ['Що показує завдання Струпа?',['Неможливість навчитися читати двома мовами','Відсутність усіх автоматизованих реакцій','Конкурентна інформація може ускладнити потрібну відповідь'],2,'Значення слова може конфліктувати з називанням кольору.'],
+ ['Під час підрахунку передач учасник не помітив несподіваного об’єкта. Це приклад…',['Неуважної сліпоти','Ретроградної амнезії','Ілюзії світлоти'],0,'Неуважна сліпота стосується пропуску несподіваного стимулу під час іншого завдання.'],
+ ['Між двома показами сцени змінився предмет, але учасник цього не виявив. Це…',['Семантична пам’ять','Сліпота до змін','Мовний детермінізм'],1,'Потрібно виявити різницю між станами сцени.'],
+ ['Чим робоча пам’ять відрізняється від простого короткочасного утримання?',['Вона містить лише автобіографічні спогади','Вона не залежить від завдання','Вона підтримує також активне опрацювання інформації'],2,'Наприклад, утримання чисел і виконання над ними обчислень.'],
+ ['Знати, що столиця Канади — Оттава, належить до…',['Семантичної пам’яті','Епізодичної пам’яті','Сенсорної пам’яті'],0,'Це знання факту, а не обов’язково спогад про його засвоєння.'],
+ ['Яке розрізнення амнезій правильне?',['Ретроградна завжди означає втрату всіх навичок','Антероградна стосується формування нових спогадів, ретроградна — попередніх','Обидві означають тільки втрату мовлення'],1,'Профілі можуть поєднуватися й не охоплювати всі системи пам’яті.'],
+ ['Що означає сильна впевненість у спогаді?',['Спогад точно відповідає минулому','Усі деталі спогаду перевірені незалежно','Суб’єктивну впевненість, яка не гарантує точності'],2,'Яскравість та впевненість і фактична точність — різні характеристики.']
+];
+const advanced=[
+ ['Птахи по-різному реагують на дві комбінації однакових сигналів. Що перевірити далі?',['Реакції на окремі компоненти, нові комбінації й контроль порядку','Лише гучність одного крику без порівняння','Чи мають птахи людський словник'],0,'Контроль компонентів і порядку допомагає відрізнити композиційність від запам’ятованої послідовності.'],
+ ['Носії двох мов по-різному впорядковують картки часу. Яке альтернативне пояснення?',['Відмінності доводять відсутність абстрактного мислення','Культурний просторовий досвід або різні інструкції','Ефект автоматично пояснюється генами'],1,'Міжгрупова відмінність не ізолює причинний вплив мови.'],
+ ['Учасник бачить однакові сірі квадрати як різні. Як перевірити роль оточення?',['Змінити і фон, і центральний колір одночасно','Попросити тільки людей, які вже знають ілюзію','Змінити фон, зберегти центральні значення та розміри'],2,'Зміна одного цільового чинника зменшує альтернативні пояснення.'],
+ ['У локальній пробі Струпа неузгоджені відповіді повільніші. Що можна виснувати?',['У цій сесії спостерігалася різниця; необхідні контроль порядку, повторення й точності','Встановлено розлад уваги','Виміряно загальний інтелект'],0,'Невелика навчальна вибірка не є діагностикою; швидкість і точність треба розглядати разом.'],
+ ['Два звіти про отримання важливої новини різняться, а впевненість однакова. Що встановлено?',['Перший звіт безумовно істинний','Нестабільність звітів попри впевненість; істинність потребує незалежних доказів','Другий звіт завжди вигаданий'],1,'Узгодженість повторних звітів і історична точність не тотожні.']
+];
+function svg(tag,attrs={},label){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));if(label!==undefined)n.textContent=label;return n}
+function graphic(label,w=320,h=160){const n=svg('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':label});n.style.width='100%';n.style.maxWidth='480px';n.style.display='block';n.style.margin='auto';return n}
+function rect(x,y,w,h,fill,more={}){return svg('rect',{x,y,width:w,height:h,fill,...more})}
+function textSvg(x,y,t,more={}){return svg('text',{x,y,fill:'currentColor','font-size':12,'text-anchor':'middle',...more},t)}
+function choicePanel(r,title,prompt,choices){section(r,title,prompt);const box=el('div','brain-lab'),nav=el('div','options'),out=el('div','brain-card');out.setAttribute('aria-live','polite');const bs=choices.map(([label],i)=>button(label,()=>draw(i)));function draw(i){bs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));out.replaceChildren(el('h4','',choices[i][0]),el('p','',choices[i][1]),el('p','notice',choices[i][2]))}nav.append(...bs);box.append(nav,out);r.append(box);draw(0)}
+function signals(r){choicePanel(r,'01 · Комбінаторність сигналів','Умовна система A і B, а не реальні крики тварин. Порівняй можливі правила та перевір, що ще потрібно досліднику.',[
+ ['A','Умовний сигнал: зверни увагу на оточення.','Окремий сигнал ще не доводить композиційності.'],
+ ['B','Умовний сигнал: наблизься.','Потрібно виміряти реакцію отримувача й контекст.'],
+ ['A + B','Можлива комбінована функція: зверни увагу й наблизься.','Тестуй окремі компоненти та нові комбінації; це гіпотетична модель.'],
+ ['B + A','Ті самі компоненти в іншому порядку.','Відмінна реакція може свідчити про роль порядку, але ще не про рекурсію.']])}
+function lightness(r){
+ section(r,'02 · Лабораторія світлоти','Порівняй два центральні квадрати. Вибери своє враження, а потім вирівняй фон і відкрий цифрове вимірювання.');
+ const box=el('div','brain-lab'),v=graphic('Два однакові центральні сірі квадрати на різних фонах'),nav=el('div','options'),out=el('p','notice','Поки що спостерігай.');out.setAttribute('role','status');let same=false,revealed=false,pick=null;
+ const answers=['Лівий світліший','Правий світліший','Здаються однаковими'];const bs=answers.map((t,i)=>button(t,()=>{pick=i;draw()})),toggle=button('Вирівняти фон',()=>{same=!same;draw()}),measure=button('Перевірити RGB',()=>{revealed=true;draw()}),reset=button('Скинути світлоту',()=>{same=false;revealed=false;pick=null;draw()});
+ function draw(){v.replaceChildren(rect(4,4,154,152,same?'#999999':'#242424'),rect(162,4,154,152,same?'#999999':'#eeeeee'),rect(51,50,60,60,'#808080'),rect(209,50,60,60,'#808080'));v.setAttribute('aria-label',same?'Два центральні сірі квадрати на однаковому фоні':'Два центральні сірі квадрати на різних фонах');bs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===pick)));toggle.textContent=same?'Повернути різний фон':'Вирівняти фон';toggle.setAttribute('aria-pressed',String(same));out.textContent=(pick===null?'Поки що спостерігай.':'Твій вибір: '+answers[pick]+'.')+(revealed?' Обидва центральні квадрати: RGB 128, 128, 128 (#808080). Це цифрове значення, не вимір фізичної яскравості дисплея. Оточення може впливати на світлоту; ефект не обов’язковий для всіх.':'')}
+ nav.append(...bs,toggle,measure,reset);box.append(v,nav,out);r.append(box);draw()
+}
+function ponzo(r){
+ section(r,'03 · Перспектива і розмір','Оціни довжину двох горизонтальних відрізків. Потім прибери перспективні лінії або наклади вимірювальну шкалу.');
+ const box=el('div','brain-lab'),v=graphic('Два горизонтальні відрізки на перспективних лініях',320,220),nav=el('div','options'),out=el('p','notice','Порівняй відрізки без вимірювання.');out.setAttribute('role','status');let rails=true,ruler=false,pick=null;
+ const labels=['Верхній довший','Нижній довший','Однакова довжина'];const bs=labels.map((t,i)=>button(t,()=>{pick=i;draw()})),toggle=button('Прибрати перспективу',()=>{rails=!rails;draw()}),measure=button('Показати шкалу',()=>{ruler=!ruler;draw()});
+ function draw(){v.replaceChildren(rect(0,0,320,220,'#f4f1ec',{rx:8}));if(rails)v.append(svg('path',{d:'M30 210 L160 10 L290 210',fill:'none',stroke:'#525965','stroke-width':3}));for(const y of [65,165])v.append(svg('line',{x1:100,x2:220,y1:y,y2:y,stroke:'#8b3851','stroke-width':6,'stroke-linecap':'butt'}));if(ruler)for(const y of [65,165]){v.append(svg('path',{d:'M100 '+(y-12)+' v24 M220 '+(y-12)+' v24',stroke:'#1b1b1b','stroke-width':1.5}));v.append(textSvg(160,y-17,'120 од.',{fill:'#222222'}))}bs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===pick)));toggle.textContent=rails?'Прибрати перспективу':'Повернути перспективу';measure.textContent=ruler?'Сховати шкалу':'Показати шкалу';out.textContent=(pick===null?'Порівняй відрізки.':'Твій вибір: '+labels[pick]+'.')+(ruler?' Обидва відрізки мають 120 одиниць SVG. Контекст може змінювати оцінку розміру, не фізичну геометрію.':'')}
+ nav.append(...bs,toggle,measure);box.append(v,nav,out);r.append(box);draw()
+}
+function gestalt(r){
+ section(r,'04 · Гештальт-лабораторія','Перемикай конфігурації. Змінюється спосіб організації тих самих або подібних елементів; закономірності групування можуть конкурувати.');
+ const box=el('div','brain-lab'),v=graphic('Авторська схема перцептивного групування',320,180),nav=el('div','options'),out=el('p','notice','');out.setAttribute('aria-live','polite');
+ const items=[['Близькість','Менша відстань по горизонталі сприяє сприйняттю рядів.'],['Подібність','Однакова форма може об’єднати елементи у стовпці.'],['Замкненість','Неповні кути можуть підказувати цілісну фігуру.'],['Добре продовження','Плавні траєкторії зазвичай легше сприйняти як цілісні.']];
+ const bs=items.map(([t],i)=>button(t,()=>draw(i)));function draw(i){v.replaceChildren(rect(0,0,320,180,'#f4f1ec',{rx:8}));if(i<2){for(let y=0;y<4;y++)for(let x=0;x<6;x++){const cx=i===0?65+x*37:50+x*44,cy=i===0?20+y*46:36+y*36;v.append(i===1&&x%2?rect(cx-7,cy-7,14,14,'#305d82'):svg('circle',{cx,cy,r:7,fill:'#305d82'}))}}else if(i===2){for(const [x,y,dx,dy] of [[95,40,1,1],[225,40,-1,1],[95,140,1,-1],[225,140,-1,-1]])v.append(svg('path',{d:'M'+(x+dx*25)+' '+y+' L'+x+' '+y+' L'+x+' '+(y+dy*25),stroke:'#305d82','stroke-width':5,fill:'none'}))}else{v.append(svg('path',{d:'M30 140 Q160 10 290 40 M30 40 Q160 10 290 140',stroke:'#305d82','stroke-width':4,fill:'none'}))}v.setAttribute('aria-label',items[i][0]+': '+items[i][1]);bs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));out.textContent=items[i][1]}
+ nav.append(...bs);box.append(v,nav,out);r.append(box);draw(0)
+}
+function shuffle(a){const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+function stroop(r){
+ section(r,'05 · Ефект Струпа','Називай колір шрифту, а не написане слово. Дві умови по шість проб, випадково перемішані; відповідай без поспіху. Альтернатива: напрямок стрілки замість кольору. Це аналогія інтерференції, не тотожний класичний Струп.');
+ const box=el('div','brain-lab'),nav=el('div','options'),pane=el('div','brain-card'),out=el('div','brain-card');out.setAttribute('aria-live','polite');
+ const names=['Червоний','Синій','Зелений'],colors=['#b71928','#174ab6','#176b37'],directions=['Ліворуч','Вгору','Праворуч'],arrows=['←','↑','→'];let mode='color',seq=[],results=[],index=0,gen=0,start=0;const now=()=>window.performance?.now?.()??Date.now();
+ const color=button('Кольори',()=>{mode='color';begin()}),shape=button('Напрямки · без кольору',()=>{mode='direction';begin()}),reset=button('Почати / повторити проби',begin);
+ function begin(){seq=shuffle(Array.from({length:12},(_,i)=>{const target=i%3,match=i<6;return {target,word:match?target:(target+(i<9?1:2))%3,match}}));results=[];index=0;draw()}
+ function draw(){const g=++gen;pane.replaceChildren();out.replaceChildren();color.setAttribute('aria-pressed',String(mode==='color'));shape.setAttribute('aria-pressed',String(mode==='direction'));if(!seq.length){pane.append(el('p','','Обери режим або почни проби.'));return}if(index===seq.length){for(const match of [true,false]){const rr=results.filter(x=>x.match===match),correct=rr.filter(x=>x.correct),mean=correct.length?Math.round(correct.reduce((s,x)=>s+x.ms,0)/correct.length):null;out.append(el('h4','',match?'Узгоджені':'Неузгоджені'),el('p','','Точність: '+correct.length+' / '+rr.length+'; середній час правильних відповідей: '+(mean===null?'немає правильних проб':mean+' мс')))}out.append(el('p','notice','Порівнюй швидкість разом із точністю. Дванадцять проб на одному пристрої не є надійним виміром здібностей чи діагнозом.'));return}
+ const q=seq[index],labels=mode==='color'?names:directions;pane.append(el('p','eyebrow','Проба '+(index+1)+' / '+seq.length));const stimulus=el('div','brain-card',mode==='color'?names[q.word].toLocaleUpperCase('uk-UA'):arrows[q.target]+' '+directions[q.word]);stimulus.style.background='#ffffff';stimulus.style.color=mode==='color'?colors[q.target]:'#222222';stimulus.style.fontSize='clamp(1.3rem,6vw,2.5rem)';stimulus.style.fontWeight='700';stimulus.style.textAlign='center';stimulus.setAttribute('aria-label',mode==='color'?names[q.word]+'; візуальний колір шрифту':'Стрілка '+directions[q.target]+', слово '+directions[q.word]);pane.append(stimulus,el('p','',mode==='color'?'Назви колір шрифту.':'Назви напрямок стрілки.'));const row=el('div','options');labels.forEach((t,j)=>row.append(button(t,()=>{if(g!==gen)return;results.push({match:q.match,correct:j===q.target,ms:Math.max(0,now()-start)});index++;draw()})));pane.append(row);start=now()
+ }
+ nav.append(color,shape,reset);box.append(nav,pane,out);r.append(box);draw()
+}
+function change(r){
+ section(r,'06 · Сліпота до змін','Розглянь сцену A, вручну перемкни на B. Вибери, що змінилося, і лише тоді перевір відповідь. Немає мерехтіння чи обов’язкового таймера.');
+ const box=el('div','brain-lab'),v=graphic('Сцена A: стіл, предмети та вікно',320,180),nav=el('div','options'),out=el('p','notice','Спочатку переглянь обидві сцени.');out.setAttribute('role','status');let b=false,seenB=false,pick=null,shown=false;
+ const variants=['Книжка','Горщик','Годинник','Вікно'];const bs=variants.map((t,i)=>button(t,()=>{if(!seenB)return;pick=i;shown=false;draw()})),switcher=button('Показати сцену B',()=>{b=!b;if(b)seenB=true;draw()}),reveal=button('Перевірити зміну',()=>{if(pick!==null){shown=true;draw()}}),reset=button('Скинути сцену',()=>{b=false;seenB=false;pick=null;shown=false;draw()});
+ function draw(){v.replaceChildren(rect(0,0,320,180,'#f0ece3',{rx:8}),rect(20,18,75,60,'#b5d1df',{stroke:'#596b75','stroke-width':2}),svg('path',{d:'M57 18 v60 M20 48 h75',stroke:'#596b75','stroke-width':2}),rect(35,120,250,13,'#885a3b',{rx:2}),rect(48,133,12,40,'#885a3b'),rect(260,133,12,40,'#885a3b'),rect(65,106,72,12,'#45687c',{rx:2}),rect(156,93,35,27,'#ad674b',{rx:3}),svg('path',{d:'M173 93 Q147 67 168 65 Q176 78 173 93 M173 93 Q194 64 199 77 Q194 91 173 93',fill:'#42744b'}),svg('circle',{cx:250,cy:42,r:21,fill:'#ffffff',stroke:'#555555','stroke-width':2}),svg('path',{d:b?'M250 42 L262 42 M250 42 L250 27':'M250 42 L240 42 M250 42 L250 27',stroke:'#343434','stroke-width':2.5,'stroke-linecap':'round'}));v.setAttribute('aria-label','Сцена '+(b?'B':'A')+': книжка, рослина, годинник '+(b?'3:00':'9:00')+' та вікно.');switcher.textContent=b?'Показати сцену A':'Показати сцену B';bs.forEach((x,i)=>{x.disabled=!seenB;x.setAttribute('aria-pressed',String(pick===i))});reveal.disabled=pick===null;out.textContent='Сцена '+(b?'B':'A')+'. '+(!seenB?'Спочатку переглянь обидві сцени.':pick===null?'Обери предмет, що змінився.':shown?(pick===2?'Точно. ':'Порівняй ще раз. ')+'Змінився годинник: з 9:00 на 3:00. Це демонстрація, не оцінка твоєї уваги.':'Твій вибір: '+variants[pick]+'. Перевір відповідь.')}
+ nav.append(switcher,...bs,reveal,reset);box.append(v,nav,out);r.append(box);draw()
+}
+function memory(r){choicePanel(r,'07 · Атлас пам’яті','Обери тип або процес. Приклади вигадані й не використовуються для самодіагностики.',[
+ ['Сенсорна','Короткий слід щойно почутого звука.','Не тотожна післяобразу або довготривалому спогаду.'],
+ ['Робоча','Утримувати 17 і 8, одночасно обчислюючи суму.','Підтримує зберігання та опрацювання.'],
+ ['Семантична','Знати, що трикутник має три сторони.','Знання факту не потребує спогаду про урок.'],
+ ['Епізодична','Пригадати конкретну вигадану подію в парку.','Важливий контекст пережитої події.'],
+ ['Процедурна','Вміти зав’язати шнурки.','Набута навичка може виконуватися без словесного опису.'],
+ ['Ретроградна','Вигаданий пацієнт має труднощі з пригадуванням давніх подій.','Не означає обов’язкової втрати всіх знань.'],
+ ['Антероградна','Вигаданий пацієнт має труднощі з формуванням нових довготривалих спогадів.','Не означає обов’язкової втрати всіх видів навчання.']
+ ])}
+const cases=[
+ ['Спостереження','Два однакові квадрати на різних фонах виглядають по-різному. Що вимірюємо?',['Геометрію і задані RGB окремо від суб’єктивного враження','Інтелект учасника','Тільки довіру до власних очей'],0,'Розділи стимул і сприйняту властивість.'],
+ ['Альтернатива','У неузгодженій пробі Струпа відповіді повільніші. Що могло вплинути?',['Лише діагноз','Порядок проб, практика або спосіб відповіді','Тільки колір корпусу телефона'],1,'Порядок та умови виконання можуть змішуватися з цільовою змінною.'],
+ ['Контроль','Як перевірити роль перспективи?',['Змінити розмір відрізків і перспективу разом','Запитати лише про найсильніше враження','Прибирати перспективні лінії, не змінюючи відрізки'],2,'Контроль одного чинника допомагає перевірити гіпотезу.'],
+ ['Висновок','Один спогад змінився, хоча людина впевнена в ньому. Який висновок?',['Впевненість не гарантує стабільності; точність потребує незалежної перевірки','Людина свідомо бреше','Усі спогади завжди хибні'],0,'Не плутай зміну звіту з наміром або доведеною неправдивістю.']
+];
+function capstone(r){
+ section(r,'08 · Підсумковий практикум','Чотири кроки: спостереження, альтернатива, контроль і висновок. Локальна вправа без XP та серверного зарахування.');
+ const box=el('div','brain-lab'),nav=el('div','options'),pane=el('div','brain-card'),out=el('div','brain-card'),status=el('p','eyebrow','');status.setAttribute('role','status');out.setAttribute('aria-live','polite');let active=0,answers=Array(4).fill(null),shown=false,gen=0;const steps=cases.map(([name],i)=>button('Крок '+(i+1)+' · '+name,()=>{active=i;draw()})),finish=button('Перевірити практикум',()=>{if(!answers.includes(null)){shown=true;draw()}}),reset=button('Скинути практикум',()=>{active=0;answers=Array(4).fill(null);shown=false;draw()});
+ function draw(){const g=++gen,[name,q,opts,correct,why]=cases[active],count=answers.filter(x=>x!==null).length;status.textContent='Виконано: '+count+' / 4';steps.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));pane.replaceChildren(el('h4','',name),el('p','',q));const row=el('div','options');opts.forEach((label,i)=>{const b=button(label,()=>{if(g!==gen)return;answers[active]=i;shown=false;draw()});b.setAttribute('aria-pressed',String(answers[active]===i));row.append(b)});pane.append(row);if(answers[active]!==null)pane.append(el('p','notice',(answers[active]===correct?'Обґрунтовано. ':'Варто уточнити. ')+why));finish.disabled=count!==4;out.replaceChildren();if(shown){out.append(el('h4','','Результат практикуму: '+answers.filter((a,i)=>a===cases[i][3]).length+' / 4'));cases.forEach(([name,q,opts,correct,why],i)=>out.append(el('b','',name),el('p','','Твій вибір: '+opts[answers[i]]),el('p','','Пояснення: '+why)))}}
+ nav.append(...steps,finish,reset);box.append(status,nav,pane,out);r.append(box);draw()
+}
+
 register(key,{
 source:r=>{
  section(r,'Офіційна лекція Yale','Paul Bloom · PSYC 110: Introduction to Psychology · Spring 2007. Lecture 7: Conscious of the Present; Conscious of the Past: Language (cont.); Vision and Memory.','Переклад і авторський супровід PHOENIX відокремлені від оригіналу. Сторонні слайди, відео та книжки не відтворюються.');
@@ -100,6 +196,13 @@ science:r=>{
  study(r,9);study(r,4);
  section(r,'Місток між лекціями','Лекція 1: метод і висновок. Лекція 2: нейроанатомія, тут лише функціональні розрізнення. Лекція 3: автоматичне опрацювання та пам’ять, тут конкретні зорові й когнітивні експерименти. Лекція 4: навчання, тут автоматизація відповіді. Лекція 5: когнітивні здібності немовлят, тут питання мови й мислення. Лекція 6: структура мови та контекст, тут міжвидова комунікація, зір і увага. Лекція 8 продовжить зір і пам’ять.');
  section(r,'Мініаудит доказів','Відокрем метод, спостереження, інтерпретацію й обмеження кожної картки. Порівняй два конкуруючі пояснення та запропонуй контрольну умову.');
-}
-});
+},
+lab:r=>{
+ note(r,'Вісім авторських навчальних вправ, без діагностики, камери, мікрофона чи збереження локальних відповідей. Основний маршрут 02–06 та 08; 01 і 07 можна відкрити для повторення.');
+ lightness(r);ponzo(r);gestalt(r);stroop(r);change(r);
+ optional(r,'Додатково · сигнали тварин та атлас пам’яті',b=>{signals(b);memory(b)});
+ capstone(r);
+},
+quiz:(r,o)=>{note(r,'15 основних запитань і 5 поглиблених кейсів. Рекомендована ціль 70%; без XP.');renderPractice(r,key,'basic',o?.onScore);optional(r,'Поглиблені кейси',b=>renderPractice(b,key,'advanced',o?.onScore));section(r,'Рефлексія','Опиши різницю між фізичним стимулом, сприйняттям, увагою та спогадом. Запропонуй контрольну умову і назви обмеження власного висновку.');}
+},{basic:{target:70,questions:basic},advanced:{target:70,questions:advanced}});
 })();
