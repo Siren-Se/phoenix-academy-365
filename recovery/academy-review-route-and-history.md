@@ -19,3 +19,12 @@ The separately delivered revision 3 contains 420 draft items, with another 14 va
 - Complete independent subject review and pilot; confirm all 30 alternatives/day privately.
 - Implement authenticated UI transport, account-scoped receipt fetching and current canonical progress reconciliation; add pagination beyond 50, explicit v1/v2 labels, export/deletion/retention and account-switch tests. Keep v2 disabled until the full cutover plan is ready.
 - Review full CI and browser checks, verify recovery rehearsal, coordinate static release markers and offline cache. No live database or main deployment in this branch.
+
+
+## Consolidated release 151 checkpoint
+
+- The consolidated PR #21 commit a93d6d79b926ad7c13ee2381d9e7e8f5ae93274f passed all seven suites, including synthetic v2 backup/restore. This does not establish a production backup or production v2 availability.
+- Commits c3179406681419c50e352f94ee62af43ac89ec2c and a825109d658a864069bb7909607634fd1c95d2fd reconcile the preview knowledge map with canonical account progress. An old receipt cannot replace current completion or scores. The latest receipt is selected by submission timestamp, with stable ID tie-breaking; undated receipts are ignored. Missing or inconsistent canonical records are not presented as verified. A generation-bound profile refresh accepts history and canonical state separately and rejects stale or disposed requests. Isolated tests passed. The combined CI run on the new head is still required.
+- The UI remains an unloaded prototype: no activation in index.html, no new requests from production, no rollout or migration. The host must supply account-scoped canonical reads, server-confirmed v2 availability and safe lifecycle binding before enabling. Full integration and independent bank review remain open.
+- The latest consolidated source audit checked 492 addresses: 397 reachable, 88 access limited, six network unverified, one destination review; no 404/410. HTTP success is not a licence clearance. Yale Terms of Use sections 3–5 and CC BY-NC-SA 3.0 still require a separate decision on the site's voluntary support and third-party content. No support settings or licences changed, and no request sent.
+- Scope remains frozen. Publish only after explicit approval; no production data or real account action was taken.

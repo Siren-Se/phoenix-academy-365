@@ -2,7 +2,7 @@
 begin;
 do $$begin
  if has_table_privilege('anon','academy_private.exam_v2_items','SELECT') or has_table_privilege('authenticated','academy_private.exam_v2_items','SELECT') or has_table_privilege('authenticated','academy_private.exam_v2_attempts','SELECT') or has_table_privilege('authenticated','academy_private.exam_v2_attempts','INSERT') then raise exception 'Private bank or attempt exposed';end if;
- if has_function_privilege('anon','public.academy_exam_v2_start(smallint)','EXECUTE') or has_function_privilege('anon','public.academy_exam_v2_submit(uuid,jsonb)','EXECUTE') or has_function_privilege('anon','public.academy_exam_v2_history()','EXECUTE') or has_function_privilege('anon','academy_private.exam_v2_export_self()','EXECUTE') or has_function_privilege('anon','public.academy_export_my_learning()','EXECUTE') then raise exception 'Anonymous RPC access';end if;
+ if has_function_privilege('anon','public.academy_exam_v2_status(smallint)','EXECUTE') or has_function_privilege('authenticated','academy_private.exam_v2_ready(smallint,integer)','EXECUTE') or has_function_privilege('anon','public.academy_exam_v2_start(smallint)','EXECUTE') or has_function_privilege('anon','public.academy_exam_v2_submit(uuid,jsonb)','EXECUTE') or has_function_privilege('anon','public.academy_exam_v2_history()','EXECUTE') or has_function_privilege('anon','academy_private.exam_v2_export_self()','EXECUTE') or has_function_privilege('anon','public.academy_export_my_learning()','EXECUTE') then raise exception 'Anonymous RPC access';end if;
 end $$;
 insert into auth.users(id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 insert into auth.sessions(id,user_id) values('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('22222222-2222-4222-8222-222222222222','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
@@ -18,12 +18,31 @@ select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","session_id":"11111111-1111-4111-8111-111111111111","role":"authenticated"}',true);
 do $$begin
  if public.academy_exam_v2_start(1::smallint)->>'status' is distinct from 'unavailable' then raise exception 'Unexpected initial rollout';end if;
+ if public.academy_exam_v2_status(1::smallint) is distinct from '{"mode":"legacy","lesson_id":1,"version":null}'::jsonb then raise exception 'Unexpected initial routing';end if;
+
 end $$;
 reset role;
-insert into academy_private.exam_v2_rollout(lesson_id,active_version,legacy_cutoff) values(1,2,now()-interval '1 day');
+-- An incomplete reviewed bank cannot schedule the legacy cutoff.
+update academy_private.exam_v2_items set reviewed=false where lesson_id=1 and version=2 and slot=1 and variant=1;
+do $test$begin
+ begin
+  insert into academy_private.exam_v2_rollout(lesson_id,active_version,legacy_cutoff) values(1,2,now()+interval '1 day');
+  raise exception 'Unreviewed bank allowed cutover';
+ exception when invalid_parameter_value then null;end;
+ if exists(select 1 from academy_private.exam_v2_rollout where lesson_id=1) then raise exception 'Rejected cutoff was stored';end if;
+end $test$;
+update academy_private.exam_v2_items set reviewed=true where lesson_id=1 and version=2 and slot=1 and variant=1;
+insert into academy_private.exam_v2_rollout(lesson_id,active_version,legacy_cutoff) values(1,2,now()+interval '1 day');
+set local role authenticated;
+do $test$begin
+ if public.academy_exam_v2_status(1::smallint)->>'mode' is distinct from 'legacy' or public.academy_exam_v2_start(1::smallint)->>'status' is distinct from 'unavailable' then raise exception 'Grace period ignored';end if;
+end $test$;
+reset role;
+update academy_private.exam_v2_rollout set legacy_cutoff=now()-interval '1 day' where lesson_id=1;
 set local role authenticated;
 do $$ declare r jsonb; a uuid; answers jsonb;
 begin
+ if public.academy_exam_v2_status(1::smallint) is distinct from '{"mode":"v2","lesson_id":1,"version":2}'::jsonb then raise exception 'V2 routing not ready';end if;
  r:=public.academy_exam_v2_start(1::smallint);a:=(r->>'attempt_id')::uuid;
  if r->>'status' is distinct from 'open' or r->>'version' is distinct from '2' or jsonb_array_length(r->'questions')<>10 then raise exception 'Bad start';end if;
  if exists(select 1 from jsonb_array_elements(r->'questions') q where q ? 'correct_option_id' or q ? 'explanation' or jsonb_array_length(q->'options')<>4) or r ? 'key_map' then raise exception 'Answer key exposed';end if;
@@ -34,6 +53,14 @@ begin
  perform set_config('phoenix.exam_test.start',r::text,true);
  perform set_config('phoenix.exam_test.answers',answers::text,true);
 end $$;
+reset role;
+update academy_private.exam_v2_rollout set active_version=3 where lesson_id=1;
+-- Pausing stops new starts but must not break an existing open attempt.
+update academy_private.exam_v2_rollout set active_version=null where lesson_id=1;
+set local role authenticated;
+do $test$begin
+ if public.academy_exam_v2_status(1::smallint)->>'version' is distinct from '2' then raise exception 'Paused open attempt not resumable';end if;
+end $test$;
 reset role;
 update academy_private.exam_v2_rollout set active_version=3 where lesson_id=1;
 -- An administrative bank edit must not change the old snapshot's score.
@@ -71,6 +98,14 @@ set local role authenticated;
 do $$begin
  if public.academy_exam_v2_submit((current_setting('phoenix.exam_test.second')::jsonb->>'attempt_id')::uuid,'{}'::jsonb)->>'status' is distinct from 'expired' then raise exception 'Expired attempt accepted';end if;
 end $$;
+reset role;
+update academy_private.exam_v2_rollout set active_version=null where lesson_id=1;
+set local role authenticated;
+do $test$begin
+ if public.academy_exam_v2_status(1::smallint) is distinct from '{"mode":"paused","lesson_id":1,"version":null}'::jsonb then raise exception 'Paused mode not reported';end if;
+ if public.academy_exam_v2_start(1::smallint)->>'status' is distinct from 'unavailable' then raise exception 'Paused bank opened new attempt';end if;
+ begin perform public.academy_submit_exam(1::smallint,array_fill(0::smallint,array[10]),gen_random_uuid());raise exception 'Pause reopened legacy credit';exception when invalid_parameter_value then null;end;
+end $test$;
 -- B has only an expired attempt; it remains visible in personal data but not graded history.
 do $test$begin
  if jsonb_array_length(public.academy_export_my_learning()->'academy_exam_v2_attempts')<>1 or public.academy_export_my_learning()->'academy_exam_v2_attempts'->0->>'status' is distinct from 'expired' then raise exception 'Expired metadata omitted';end if;

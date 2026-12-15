@@ -14,6 +14,38 @@ case 'academy_crossroads_submit':{
  const rs=rows('crossroads'),prior=rs.find(x=>x.user_id===owner);if(prior){const {user_id,...r}=prior;return ok(r)}
  const st=p.p_strategy,first=[[20,5],[3,5],[2,3],[2,4],[3,5],[5,4]].reduce((a,c,i)=>a+c[st[i]],0),planned=[0,20,45][st[6]],paid=100-first-planned>=10?planned:0;if(60-first<10)return bad();
  const r={version:1,completed:true,strategy:st,first_cost:first,planned_second:planned,second_with_transfer:paid,reserve_today:60-first,reserve_with_transfer:100-first-paid,reserve_without_transfer:60-first,completed_at:'2026-12-11T08:00:00Z'};rs.push({user_id:owner,...r});setRows('crossroads',rs);return ok(r)}
+// Synthetic v2 responses, used only by the explicitly enabled local QA document.
+case 'academy_exam_v2_status':{
+ if(!owner||window.__journey.v2StatusError)return bad();
+ const n=p.p_lesson,mode=window.__journey.v2Mode||'v2';
+ return ok({mode,lesson_id:n,version:mode==='v2'?2:null})
+}
+case 'academy_exam_v2_start':{
+ if(!owner||window.__journey.v2Mode==='paused')return ok({status:'unavailable'});
+ const n=p.p_lesson,rs=rows('v2_attempts');
+ let r=rs.find(x=>x.user_id===owner&&x.lesson_id===n&&!x.receipt);
+ if(!r){r={user_id:owner,status:'open',attempt_id:crypto.randomUUID(),lesson_id:n,version:2,expires_at:'2099-01-01T00:00:00Z',questions:Array.from({length:10},(_,i)=>({id:'synthetic-'+n+'-'+i,prompt:'Synthetic question '+i,options:Array.from({length:4},(_,j)=>({id:'opt-'+j,text:'Synthetic option '+j}))}))};rs.push(r);setRows('v2_attempts',rs)}
+ const {user_id,receipt,submitted_at,...safe}=r;return ok(safe)
+}
+case 'academy_exam_v2_submit':{
+ if(!owner)return bad();
+ const rs=rows('v2_attempts'),r=rs.find(x=>x.user_id===owner&&x.attempt_id===p.p_attempt);if(!r)return ok({status:'not_found'});
+ if(r.receipt)return ok(r.receipt);
+ const a=p.p_answers;
+ if(!a||Object.keys(a).length!==10||r.questions.some(q=>!q.options.some(o=>o.id===a[q.id])))return bad();
+ const n=r.lesson_id,score=r.questions.filter(q=>a[q.id]==='opt-0').length,pr=rows('academy_progress'),attempts=rows('academy_attempts');
+ let row=pr.find(x=>x.user_id===owner&&x.lesson_id===n);
+ if(!row){row={user_id:owner,lesson_id:n};pr.push(row)}
+ const submitted_at=new Date().toISOString();
+ Object.assign(row,{stage:8,best_score:Math.max(row.best_score??0,score),last_score:score,updated_at:submitted_at});row.completed=row.best_score>=7;
+ r.receipt={status:'graded',attempt_id:r.attempt_id,lesson_id:n,version:2,score,passed:score>=7,best_score:row.best_score,last_score:score,completed:row.completed,stage:8,topics_to_review:r.questions.filter(q=>a[q.id]!=='opt-0').map(q=>'Synthetic topic '+q.id)};
+ r.submitted_at=submitted_at;attempts.push({user_id:owner,id:r.attempt_id,lesson_id:n,score,attempted_at:submitted_at});setRows('v2_attempts',rs);setRows('academy_progress',pr);setRows('academy_attempts',attempts);
+ return ok(r.receipt)
+}
+case 'academy_exam_v2_history':{
+ if(!owner)return bad();
+ const recent=rows('v2_attempts').filter(x=>x.user_id===owner&&x.receipt).map(x=>({...x.receipt,submitted_at:x.submitted_at})).sort((a,b)=>b.submitted_at.localeCompare(a.submitted_at)),latest=[...new Map(recent.slice().reverse().map(x=>[x.lesson_id,x])).values()];return ok({status:'ready',latest,recent:recent.slice(0,50),has_more:recent.length>50})
+}
 case 'academy_submit_exam':{
  const lesson=p.p_lesson,key={9:[2,0,3,1,2,3,0,1,3,0],10:[1,2,1,0,3,2,1,3,0,2],11:[1,2,0,3,1,2,0,3,1,2],12:[1,2,0,3,1,2,0,3,1,2],13:[2,0,3,1,0,3,2,1,3,0],14:[1,3,0,2,1,3,0,2,3,1]}[lesson];
  if(!owner||!key||!Array.isArray(p.p_answers)||p.p_answers.length!==10||p.p_answers.some(x=>!Number.isInteger(x)||x<0||x>3)||typeof p.p_attempt!=='string')return bad();

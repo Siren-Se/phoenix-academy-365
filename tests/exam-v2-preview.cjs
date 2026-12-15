@@ -34,7 +34,30 @@ async function checkExamPreview(code){
  let scope={uid:'owner-A',generation:4,loaded:true,online:true},calls=[],refreshes=0,hold=null;
  const historical={...receipt,submitted_at:'2026-12-15T09:00:00Z'};
  const snapshot={status:'ready',latest:[historical],recent:[historical],has_more:false};
- const db={rpc:async(name,args)=>{calls.push({name,args});if(hold)return hold;return {data:name==='academy_exam_v2_start'?open:name==='academy_exam_v2_history'?snapshot:receipt,error:null}}};
+ const canonical=[{lesson_id:1,best_score:10,last_score:8,completed:true},{lesson_id:8,best_score:7,last_score:7,completed:true}];
+ const newer={...historical,attempt_id:'newer-receipt',score:4,last_score:4,topics_to_review:['Latest topic'],submitted_at:'2026-12-15T10:00:00Z'};
+ const mapped=api.knowledgeData([newer,historical],canonical)[0].days;
+ assert.equal(mapped[0].canonical.best,10);assert.equal(mapped[0].canonical.last,8);
+ assert.equal(mapped[0].receipt.attempt_id,'newer-receipt');assert.equal(mapped[1].receipt,null);
+ assert.equal(mapped[1].canonical.completed,true);
+ api.renderKnowledge(root,[newer,historical],canonical);
+ assert(root.textContent.includes('Поточний прогрес: зараховано · найкращий 10/10 · останній 8/10'));
+ assert(root.textContent.includes('Остання спроба v2: 4/10'));
+ assert(root.textContent.includes('Latest topic'));assert(!root.textContent.includes('Synthetic topic'));
+ assert.equal(api.knowledgeData([historical],[canonical[0],canonical[0]])[0].days[0].canonical,null);
+ assert.equal(api.knowledgeData([historical],[{...canonical[0],completed:false}])[0].days[0].canonical,null);
+ const profileRoot=new E('root');let profileCurrent=true,finishHistory,finishCanonical;
+ const profile=api.knowledgeProfile(profileRoot,{transport:{isCurrent:()=>profileCurrent,history:async()=>snapshot},readCanonical:async()=>canonical});
+ assert.equal(await profile.refresh(),true);assert(profileRoot.textContent.includes('Поточний прогрес'));
+ profile.dispose();assert.equal(profileRoot.children.length,0);assert.equal(await profile.refresh(),false);
+ const staleProfile=api.knowledgeProfile(profileRoot,{transport:{isCurrent:()=>profileCurrent,history:()=>new Promise(r=>finishHistory=r)},readCanonical:()=>new Promise(r=>finishCanonical=r)});
+ const profilePending=staleProfile.refresh();profileCurrent=false;staleProfile.dispose();finishHistory(snapshot);finishCanonical(canonical);
+ assert.equal(await profilePending,false);assert.equal(profileRoot.children.length,0);
+ const brokenProfile=api.knowledgeProfile(profileRoot,{transport:{isCurrent:()=>true,history:async()=>{throw Error('offline')}},readCanonical:async()=>canonical});
+ assert.equal(await brokenProfile.refresh(),false);assert(profileRoot.textContent.includes('Не вдалося підтвердити карту знань'));
+
+ let routing={mode:'legacy',lesson_id:1,version:null};
+ const db={rpc:async(name,args)=>{calls.push({name,args});if(hold)return hold;return {data:name==='academy_exam_v2_status'?routing:name==='academy_exam_v2_start'?open:name==='academy_exam_v2_history'?snapshot:receipt,error:null}}};
  const config={db,scope:()=>scope,refreshCanonical:async ctx=>{assert(ctx.isCurrent());assert.equal(ctx.uid,'owner-A');refreshes++}};
  assert.equal(api.accountTransport(config),null);
  assert.equal(api.accountTransport({...config,enabled:true,scope:()=>({...scope,online:false})}),null);
@@ -53,10 +76,34 @@ async function checkExamPreview(code){
  assert(!api.validOpen({...open,key_map:{}},1));assert(!api.validOpen({...open,version:1},1));
  let rejected=false;try{await bridge.submit(open.attempt_id,{q1:'a'})}catch{rejected=true}assert(rejected);assert.equal(calls.length,3);
  snapshot.latest=[{...historical,key_map:{secret:true}}];rejected=false;try{await bridge.history()}catch{rejected=true}assert(rejected);snapshot.latest=[historical];
+ assert.equal((await bridge.status(1)).mode,'legacy');
+ routing={mode:'v2',lesson_id:1,version:2};assert.equal((await bridge.status(1)).version,2);
+ routing={mode:'paused',lesson_id:1,version:null};assert.equal((await bridge.status(1)).mode,'paused');
+ routing={mode:'v2',lesson_id:1,version:null};rejected=false;try{await bridge.status(1)}catch{rejected=true}assert(rejected);
+ routing={mode:'legacy',lesson_id:1,version:null,key_map:{}};rejected=false;try{await bridge.status(1)}catch{rejected=true}assert(rejected);
+ routing={mode:'v2',lesson_id:2,version:2};rejected=false;try{await bridge.status(1)}catch{rejected=true}assert(rejected);
  let finish;hold=new Promise(r=>finish=r);const waiting=bridge.history();scope={...scope,uid:'owner-B',generation:5};finish({data:snapshot});rejected=false;try{await waiting}catch{rejected=true}assert(rejected);
  assert.equal(await bridge.reconcile(receipt),false);assert.equal(refreshes,1);
  const count=calls.length;rejected=false;try{await bridge.start(1)}catch{rejected=true}assert(rejected);assert.equal(calls.length,count);
  assert(calls.every(x=>x.name.startsWith('academy_exam_v2_')));
+ // Route both lesson layouts through a single server-controlled entry point.
+ for(const day of [1,2,14]){
+  const routeRoot=new E('root');let mode='legacy',legacyCalls=0,active=true,confirmation=0,resolveStatus;
+  const attemptDay={...open,lesson_id:day};
+  const receiptDay={...receipt,lesson_id:day};
+  const transport={isCurrent:()=>active,status:async n=>{assert.equal(n,day);if(mode==='error')throw Error('offline');if(mode==='pending')return new Promise(r=>resolveStatus=r);return {mode,lesson_id:day,version:mode==='v2'?2:null}},start:async n=>{assert.equal(n,day);return attemptDay},submit:async()=>receiptDay,reconcile:async()=>true};
+  const route=api.routeLesson(routeRoot,{lesson:day,transport,legacy:()=>legacyCalls++,onConfirmed:()=>confirmation++});
+  assert.equal(await route.open(),true);assert.equal(legacyCalls,1);
+  mode='paused';await route.open();assert.equal(legacyCalls,1);assert(routeRoot.textContent.includes('призупинено'));
+  mode='error';assert.equal(await route.open(),false);assert.equal(legacyCalls,1);assert(btn(routeRoot,'Повторити перевірку'));
+  mode='v2';assert.equal(await route.open(),true);assert.equal(legacyCalls,1);
+  await btn(routeRoot,'Почати або продовжити').onclick();
+  for(let i=0;i<10;i++){btn(routeRoot,'Option 1').onclick();if(i<9)btn(routeRoot,'Наступне').onclick()}
+  btn(routeRoot,'Перевірити та надіслати').onclick();await btn(routeRoot,'Надіслати всі відповіді').onclick();await tick();
+  assert.equal(confirmation,1);assert(routeRoot.textContent.includes('Прогрес акаунта оновлено.'));
+  mode='pending';const waitingRoute=route.open();active=false;route.dispose();resolveStatus({mode:'legacy',lesson_id:day,version:null});
+  assert.equal(await waitingRoute,false);assert.equal(routeRoot.children.length,0);assert.equal(legacyCalls,1);
+ }
  console.log('PASS Exam v2 preview: validation, 10 choices, confirmation, idempotent retry, stale account guard, honest knowledge map');
 }
 if(require.main===module)checkExamPreview(fs.readFileSync(path.join(__dirname,'..','exam-v2-preview.js'),'utf8')).catch(e=>{console.error(e);process.exitCode=1});
