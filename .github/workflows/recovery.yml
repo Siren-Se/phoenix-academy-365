@@ -27,7 +27,7 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Rehearse schema recovery on synthetic database
@@ -84,6 +84,8 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-150-yale-lecture07.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-150-yale-lecture07.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-release-150.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-academy-exam-v2.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-academy-exam-v2.sql
       - name: Restore synthetic Crossroads receipt from logical backup
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}

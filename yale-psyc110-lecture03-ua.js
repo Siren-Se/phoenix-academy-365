@@ -5,7 +5,7 @@ window.PhoenixAcademicReader.register('yale-psyc-110/lecture-3',{
   "version": "ua-v1",
   "source": "https://oyc.yale.edu/psychology/psyc-110/lecture-3",
   "license": "https://creativecommons.org/licenses/by-nc-sa/3.0/",
-  "attribution": "Пол Блум, Introduction to Psychology, Lecture 3: Foundations: Freud, Yale University: Open Yale Courses. Українська адаптація PHOENIX за стенограмою, наданою власницею проєкту. Матеріал лектора: CC BY-NC-SA 3.0, https://oyc.yale.edu/terms. Редакційні примітки відокремлені; сторонні матеріали з непідтвердженими правами позначено.",
+  "attribution": "Пол Блум, Introduction to Psychology, Lecture 3: Foundations: Freud (Yale University: Open Yale Courses), https://oyc.yale.edu (повторна перевірка сторінки 15.12.2026). Українська адаптація PHOENIX за стенограмою, наданою власницею проєкту. Матеріал лектора та відповідна похідна адаптація: CC BY-NC-SA 3.0, https://oyc.yale.edu/terms. Редакційні примітки відокремлені; сторонні матеріали з непідтвердженими правами позначено.",
   "chapters": [
     {
       "id": "history",

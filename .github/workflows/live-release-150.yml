@@ -1,0 +1,28 @@
+name: PHOENIX live release 150 smoke
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/live-release-150.cjs'
+      - '.github/workflows/live-release-150.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    name: Read-only public deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out released baseline separately
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          path: released-baseline
+          persist-credentials: false
+      - name: Check public release 150 against released baseline
+        working-directory: released-baseline
+        run: node ../tests/live-release-150.cjs
