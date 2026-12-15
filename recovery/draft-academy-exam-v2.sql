@@ -147,5 +147,33 @@ begin
  select * into prog from public.academy_progress where user_id=u and lesson_id=p_lesson;
  return jsonb_build_object('score',earned,'best_score',prog.best_score,'last_score',prog.last_score,'completed',prog.completed,'stage',prog.stage);
 end $$;
+-- Read-only profile history. No user-id argument; never return private keys or frozen questions.
+create function academy_private.exam_v2_history() returns jsonb
+language plpgsql stable security definer set search_path='' as $
+declare u uuid:=academy_private.require_learning_session(); result jsonb;
+begin
+ with owned as (
+  select id,lesson_id,version,submitted_at,score,
+    jsonb_build_object('status','graded','attempt_id',id,'lesson_id',lesson_id,'version',version,
+    'submitted_at',submitted_at,'score',score,'passed',score>=7,
+    'completed',receipt->'completed','best_score',receipt->'best_score','last_score',receipt->'last_score',
+    'stage',receipt->'stage','topics_to_review',receipt->'topics_to_review') as safe_receipt
+  from academy_private.exam_v2_attempts where user_id=u and submitted_at is not null
+ ), latest as (
+  select distinct on(lesson_id) * from owned order by lesson_id,submitted_at desc,id desc
+ ), recent as (
+  select * from owned order by submitted_at desc,id desc limit 50
+ )
+ select jsonb_build_object('status','ready',
+   'latest',coalesce((select jsonb_agg(safe_receipt order by lesson_id) from latest),'[]'::jsonb),
+   'recent',coalesce((select jsonb_agg(safe_receipt order by submitted_at desc,id desc) from recent),'[]'::jsonb),
+   'has_more',(select count(*)>50 from owned)) into result;
+ return result;
+end $;
+create function public.academy_exam_v2_history() returns jsonb
+language sql stable security invoker set search_path='' as $select academy_private.exam_v2_history()$;
+revoke all on function academy_private.exam_v2_history(),public.academy_exam_v2_history() from public,anon,authenticated;
+grant execute on function academy_private.exam_v2_history(),public.academy_exam_v2_history() to authenticated;
+
 commit;
 -- No INSERT of rollout rows or private question bank in this draft.
