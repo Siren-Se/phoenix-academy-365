@@ -11,6 +11,8 @@ end $$;
 reset role;
 
 -- Also exercise the v2 exam snapshot and its canonical credit in the same disposable backup.
+-- Schema replay deliberately excludes the live day-1 key. Seed a synthetic publication marker.
+insert into academy_private.exam_keys(lesson_id,answer_key,option_counts) values(1,array_fill(0::smallint,array[10]),array_fill(4::smallint,array[10])) on conflict(lesson_id) do nothing;
 insert into academy_private.exam_v2_versions(lesson_id,version) values(1,2);
 insert into academy_private.exam_v2_items(lesson_id,version,slot,variant,question_id,topic,prompt,options,correct_option_id,explanation,reviewed)
 select 1,2,s,t,'backup-synthetic-'||s||'-'||t,'topic-'||s,'Synthetic backup question '||s||'/'||t,
@@ -20,7 +22,9 @@ insert into academy_private.exam_v2_rollout(lesson_id,active_version,legacy_cuto
 set role authenticated;
 do $backup$declare r jsonb; answers jsonb; a uuid; receipt jsonb;
 begin
- r:=public.academy_exam_v2_start(1::smallint);a:=(r->>'attempt_id')::uuid;
+ r:=public.academy_exam_v2_start(1::smallint);
+ if r->>'status' is distinct from 'open' or r->>'attempt_id' is null or jsonb_array_length(r->'questions') is distinct from 10 then raise exception 'Synthetic backup attempt did not start: %',r->>'status';end if;
+ a:=(r->>'attempt_id')::uuid;
  select jsonb_object_agg(q->>'id',case when ord<=8 then 'a' else 'b' end) into answers from jsonb_array_elements(r->'questions') with ordinality x(q,ord);
  receipt:=public.academy_exam_v2_submit(a,answers);
  if receipt->>'score' is distinct from '8' then raise exception 'Synthetic backup grade missing';end if;
