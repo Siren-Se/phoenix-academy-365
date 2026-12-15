@@ -175,5 +175,43 @@ language sql stable security invoker set search_path='' as $wrapper$select acade
 revoke all on function academy_private.exam_v2_history(),public.academy_exam_v2_history() from public,anon,authenticated;
 grant execute on function academy_private.exam_v2_history(),public.academy_exam_v2_history() to authenticated;
 
+-- Extend the existing personal export without replacing or truncating its prior fields.
+-- Export all own attempt metadata, including unfinished/expired attempts, not bank snapshots.
+-- This draft does not retain the submitted option mapping; do not claim that it does.
+create function academy_private.exam_v2_export_self() returns jsonb
+language plpgsql stable security definer set search_path='' as $export$
+declare u uuid:=academy_private.require_learning_session(); result jsonb;
+begin
+ select coalesce(jsonb_agg(jsonb_build_object(
+  'attempt_id',id,'lesson_id',lesson_id,'version',version,'started_at',started_at,
+  'expires_at',expires_at,'submitted_at',submitted_at,'score',score,
+  'status',case when submitted_at is not null then 'graded' when expires_at<=now() then 'expired' else 'open' end,
+  'topics_to_review',case when submitted_at is not null then receipt->'topics_to_review' else '[]'::jsonb end,
+  'best_score_at_submission',receipt->'best_score','completed_at_submission',receipt->'completed'
+ ) order by started_at,id),'[]'::jsonb) into result
+ from academy_private.exam_v2_attempts where user_id=u;
+ return result;
+end $export$;
+revoke all on function academy_private.exam_v2_export_self() from public,anon,authenticated;
+grant execute on function academy_private.exam_v2_export_self() to authenticated;
+
+create or replace function public.academy_export_my_learning() returns jsonb
+language sql stable security invoker set search_path='' as $export_wrapper$
+select jsonb_build_object('exported_at',now(),
+'profiles',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id'),'[]'::jsonb) from public.academy_profiles t where user_id=auth.uid()),
+'progress',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by lesson_id),'[]'::jsonb) from public.academy_progress t where user_id=auth.uid()),
+'favorites',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by lesson_id),'[]'::jsonb) from public.academy_favorites t where user_id=auth.uid()),
+'notes',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by lesson_id),'[]'::jsonb) from public.academy_notes t where user_id=auth.uid()),
+'attempts',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by attempted_at),'[]'::jsonb) from public.academy_attempts t where user_id=auth.uid()),
+'suggestions',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by created_at),'[]'::jsonb) from public.academy_suggestions t where user_id=auth.uid()),
+'course_study',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by course_key,unit_key),'[]'::jsonb) from public.academy_course_study t where user_id=auth.uid()),
+'beyond_events',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by seq),'[]'::jsonb) from public.academy_beyond_events t where user_id=auth.uid()),
+'beyond_exams',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by started_at),'[]'::jsonb) from public.academy_beyond_exam_attempts t where user_id=auth.uid()),
+'reports',(select coalesce(jsonb_agg(to_jsonb(t)-'user_id' order by created_at),'[]'::jsonb) from public.academy_reports t where user_id=auth.uid()),
+'academy_exam_v2_attempts',academy_private.exam_v2_export_self())
+$export_wrapper$;
+revoke all on function public.academy_export_my_learning() from public,anon,authenticated;
+grant execute on function public.academy_export_my_learning() to authenticated;
+
 commit;
 -- No INSERT of rollout rows or private question bank in this draft.
