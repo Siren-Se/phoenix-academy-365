@@ -1,0 +1,21 @@
+name: PHOENIX live release 150 smoke
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/live-release-150.cjs'
+      - '.github/workflows/live-release-150.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    name: Read-only public deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check public release 150
+        run: node tests/live-release-150.cjs
