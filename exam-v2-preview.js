@@ -129,6 +129,12 @@ function accountTransport({db,enabled=false,scope,refreshCanonical}={}){
   if(response?.error||!response?.data)throw Error('Exam RPC unavailable');
   return response.data;
  }
+ async function status(lesson){
+  if(!isInt(lesson,1,14))throw Error('Invalid lesson');
+  const r=await call('academy_exam_v2_status',{p_lesson:lesson});
+  if(!r||r.lesson_id!==lesson||!Object.keys(r).every(k=>['mode','lesson_id','version'].includes(k))||!['legacy','v2','paused','unavailable'].includes(r.mode)||(r.mode==='v2'?!isInt(r.version,2,2147483647):r.version!==null))throw Error('Invalid exam routing status');
+  return r;
+ }
  async function start(lesson){
   if(!isInt(lesson,1,14))throw Error('Invalid lesson');
   const r=await call('academy_exam_v2_start',{p_lesson:lesson});
@@ -153,7 +159,7 @@ function accountTransport({db,enabled=false,scope,refreshCanonical}={}){
   await refreshCanonical({uid:owner,generation:gen,isCurrent:current});
   return current();
  }
- return {start,submit,history,reconcile,isCurrent:current,dispose(){disposed=true}};
+ return {status,start,submit,history,reconcile,isCurrent:current,dispose(){disposed=true}};
 }
 window.PhoenixExamV2Preview={render,renderKnowledge,knowledgeData,knowledgeProfile,validOpen,validReceipt,accountTransport};
 })();
