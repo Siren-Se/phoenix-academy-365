@@ -84,6 +84,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-150-yale-lecture07.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-150-yale-lecture07.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-release-150.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-152-yale-lecture08.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-152-yale-lecture08.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-release-152.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/draft-academy-exam-v2.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-academy-exam-v2.sql
       - name: Restore synthetic Crossroads receipt from logical backup
