@@ -57,11 +57,59 @@ function render(root,opts){
  function showReceipt(r){say('Результат підтверджено сервером.');body.replaceChildren(e('h3','',r.score+' / '+MAX),e('p','',r.passed?'Спробу складено.':'Цю спробу не складено.'),e('p','','Найкращий результат: '+r.best_score+' / '+MAX+'. '+(r.completed?'День зараховано.':'День ще не зараховано.')));const set=[...new Set(r.topics_to_review)];if(set.length){body.append(e('h4','','Теми для повторення'));const ul=e('ul');set.forEach(t=>ul.append(e('li','',t)));body.append(ul)}else body.append(e('p','','У цій спробі тем для повторення не позначено. Це не доводить повного опанування всіх навичок.'))}
  startView();return {dispose(){ended=true;seq++;root.replaceChildren()}};
 }
-function renderKnowledge(root,receipts=[]){
- const by=new Map();
- for(const r of Array.isArray(receipts)?receipts:[]){if(!r||!isInt(r.lesson_id,1,14)||!validReceipt(r,r.lesson_id,r.attempt_id))continue;by.set(r.lesson_id,r)}
- root.replaceChildren(e('h3','','Карта знань · перші два тижні'),e('p','mini muted','Лише передані підтверджені результати v2; відсутність запису не означає, що урок не пройдено. Дані v1 та самооцінку показують окремо. Оцінка не є сертифікацією навички.'));
- for(const [name,d1,d2] of strands){const card=e('div','brain-card');card.append(e('h4','',name));for(const day of [d1,d2]){const r=by.get(day),line=e('div','');line.append(e('p','','День '+day+' · '+topics[day-1]),e('p','mini muted',r?'Остання передана спроба: '+r.score+'/10 · найкращий на момент спроби: '+r.best_score+'/10 · '+(r.completed?'було зараховано':'ще не було зараховано'):'Немає підтверджених даних v2 у цій карті'));if(r?.topics_to_review.length){const ul=e('ul');[...new Set(r.topics_to_review)].forEach(t=>ul.append(e('li','',t)));line.append(e('p','mini muted','Повторити за цією спробою:'),ul)}card.append(line)}root.append(card)}
+// The latest v2 receipt is historical. Current credit always comes from the
+// canonical account progress snapshot, never from a receipt or client score.
+function knowledgeData(receipts=[],progress=[]){
+ const latest=new Map(),canonical=new Map(),ambiguous=new Set();
+ for(const p of Array.isArray(progress)?progress:[]){
+  if(!p||!isInt(p.lesson_id,1,14)||!isInt(p.best_score,0,MAX)||!isInt(p.last_score,0,p.best_score)||p.completed!==(p.best_score>=PASS))continue;
+  if(canonical.has(p.lesson_id)){ambiguous.add(p.lesson_id);continue}
+  canonical.set(p.lesson_id,{best:p.best_score,last:p.last_score,completed:p.completed});
+ }
+ for(const n of ambiguous)canonical.delete(n);
+ for(const r of Array.isArray(receipts)?receipts:[]){
+  if(!r||!isInt(r.lesson_id,1,14)||!validReceipt(r,r.lesson_id,r.attempt_id)||!Number.isFinite(Date.parse(r.submitted_at)))continue;
+  const prior=latest.get(r.lesson_id);
+  if(!prior||Date.parse(r.submitted_at)>Date.parse(prior.submitted_at)||Date.parse(r.submitted_at)===Date.parse(prior.submitted_at)&&r.attempt_id>prior.attempt_id)latest.set(r.lesson_id,r);
+ }
+ return strands.map(([name,d1,d2])=>({name,days:[d1,d2].map(day=>({day,canonical:canonical.get(day)||null,receipt:latest.get(day)||null}))}));
+}
+function renderKnowledge(root,receipts=[],progress=[]){
+ root.replaceChildren(e('h3','','Карта знань · перші два тижні'),e('p','mini muted','Поточне зарахування береться з навчального прогресу акаунта (v1 і v2). Остання спроба v2 та її теми для повторення показані окремо. Оцінка не є сертифікацією навички.'));
+ for(const strand of knowledgeData(receipts,progress)){
+  const card=e('div','brain-card');card.append(e('h4','',strand.name));
+  for(const {day,canonical:p,receipt:r} of strand.days){
+   const line=e('div','');line.append(e('p','','День '+day+' · '+topics[day-1]));
+   line.append(e('p','mini muted',p?'Поточний прогрес: '+(p.completed?'зараховано':'не зараховано')+' · найкращий '+p.best+'/10 · останній '+p.last+'/10':'Немає підтвердженого поточного результату в цій карті.'));
+   line.append(e('p','mini muted',r?'Остання спроба v2: '+r.score+'/10 · версія '+r.version:'Немає підтверджених даних v2 у цій карті'));
+   if(r?.topics_to_review.length){const ul=e('ul');[...new Set(r.topics_to_review)].forEach(t=>ul.append(e('li','',t)));line.append(e('p','mini muted','Повторити за цією спробою v2:'),ul)}
+   card.append(line);
+  }
+  root.append(card)
+ }
+}
+// Prototype profile binding. The host supplies the current canonical snapshot;
+// account generation is checked after every asynchronous boundary. No DOM
+// update from an obsolete scope, no storage and no fallback to a legacy score.
+function knowledgeProfile(root,{transport,readCanonical}={}){
+ if(!transport||typeof transport.history!=='function'||typeof transport.isCurrent!=='function'||typeof readCanonical!=='function')return null;
+ let closed=false,seq=0;
+ const current=()=>!closed&&transport.isCurrent();
+ async function refresh(){
+  if(!current())return false;
+  const ticket=++seq;
+  try{
+   const [snapshot,progress]=await Promise.all([transport.history(),readCanonical()]);
+   if(!current()||ticket!==seq)return false;
+   if(!Array.isArray(progress))throw Error('Canonical progress unavailable');
+   renderKnowledge(root,snapshot.latest,progress);
+   return true;
+  }catch{
+   if(current()&&ticket===seq)root.replaceChildren(e('p','notice','Не вдалося підтвердити карту знань. Поточний прогрес акаунта не змінено.'));
+   return false;
+  }
+ }
+ return {refresh,dispose(){closed=true;seq++;root.replaceChildren()}};
 }
 // Staging adapter only. No automatic activation or fallback to legacy credit.
 // The host supplies an authenticated client, a generation-bound scope and a
@@ -107,5 +155,5 @@ function accountTransport({db,enabled=false,scope,refreshCanonical}={}){
  }
  return {start,submit,history,reconcile,isCurrent:current,dispose(){disposed=true}};
 }
-window.PhoenixExamV2Preview={render,renderKnowledge,validOpen,validReceipt,accountTransport};
+window.PhoenixExamV2Preview={render,renderKnowledge,knowledgeData,knowledgeProfile,validOpen,validReceipt,accountTransport};
 })();
