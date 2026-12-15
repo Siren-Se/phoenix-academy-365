@@ -77,6 +77,13 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f recovery/draft-crossroads-credit.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/draft-crossroads-credit.sql
           psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-crossroads.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-148-yale-lecture05.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-148-yale-lecture05.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-149-yale-lecture06.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-149-yale-lecture06.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-150-yale-lecture07.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-150-yale-lecture07.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-release-150.sql
       - name: Restore synthetic Crossroads receipt from logical backup
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
