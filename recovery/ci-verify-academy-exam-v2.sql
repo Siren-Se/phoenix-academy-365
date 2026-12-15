@@ -2,7 +2,7 @@
 begin;
 do $$begin
  if has_table_privilege('anon','academy_private.exam_v2_items','SELECT') or has_table_privilege('authenticated','academy_private.exam_v2_items','SELECT') or has_table_privilege('authenticated','academy_private.exam_v2_attempts','SELECT') or has_table_privilege('authenticated','academy_private.exam_v2_attempts','INSERT') then raise exception 'Private bank or attempt exposed';end if;
- if has_function_privilege('anon','public.academy_exam_v2_start(smallint)','EXECUTE') or has_function_privilege('anon','public.academy_exam_v2_submit(uuid,jsonb)','EXECUTE') then raise exception 'Anonymous RPC access';end if;
+ if has_function_privilege('anon','public.academy_exam_v2_start(smallint)','EXECUTE') or has_function_privilege('anon','public.academy_exam_v2_submit(uuid,jsonb)','EXECUTE') or has_function_privilege('anon','public.academy_exam_v2_history()','EXECUTE') then raise exception 'Anonymous RPC access';end if;
 end $$;
 insert into auth.users(id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 insert into auth.sessions(id,user_id) values('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('22222222-2222-4222-8222-222222222222','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
@@ -46,6 +46,8 @@ begin
  receipt:=public.academy_exam_v2_submit(a,answers);
  if receipt->>'score' is distinct from '7' or receipt->>'passed' is distinct from 'true' or receipt->>'best_score' is distinct from '9' or jsonb_array_length(receipt->'topics_to_review')<>3 then raise exception 'Grade or historic progress error: %',receipt;end if;
  if public.academy_exam_v2_submit(a,answers) is distinct from receipt then raise exception 'Non-idempotent receipt';end if;
+ if jsonb_array_length(public.academy_exam_v2_history()->'latest')<>1 or public.academy_exam_v2_history()->'latest'->0->>'attempt_id' is distinct from a::text then raise exception 'Receipt history missing';end if;
+ if public.academy_exam_v2_history()->'recent'->0 ? 'key_map' or public.academy_exam_v2_history()->'recent'->0 ? 'questions' then raise exception 'Private history data exposed';end if;
  begin perform public.academy_submit_exam(1::smallint,array_fill(0::smallint,array[10]),gen_random_uuid());raise exception 'Legacy bypass after cutoff';exception when invalid_parameter_value then null;end;
  if (select count(*) from public.academy_attempts where id=a)<>1 then raise exception 'Duplicate credit';end if;
 end $$;
@@ -54,6 +56,7 @@ select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb
 do $$ declare a uuid:=(current_setting('phoenix.exam_test.start')::jsonb->>'attempt_id')::uuid; r jsonb;
 begin
  if public.academy_exam_v2_submit(a,'{}'::jsonb)->>'status' is distinct from 'not_found' then raise exception 'Cross-user attempt access';end if;
+ if jsonb_array_length(public.academy_exam_v2_history()->'recent')<>0 or jsonb_array_length(public.academy_exam_v2_history()->'latest')<>0 then raise exception 'Cross-user history access';end if;
  r:=public.academy_exam_v2_start(1::smallint);
  if r->>'version' is distinct from '3' or r->>'attempt_id'=a::text then raise exception 'New user/version isolation failed';end if;
  perform set_config('phoenix.exam_test.second',r::text,true);
