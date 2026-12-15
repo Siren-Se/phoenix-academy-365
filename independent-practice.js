@@ -385,7 +385,7 @@ function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=
 function button(txt,fn){const b=el('button','',txt);b.type='button';b.onclick=fn;return b}
 function render(root,id){
  const entry=entries[id];if(!entry)return false;
- const host=el('details','brain-card');host.append(el('summary','','Самостійна практика · '+entry.topic),el('p','mini muted','Добровільно · без XP · не впливає на зарахування. Дві незалежні задачі. Усі ситуації вигадані; не вводь приватних даних. Текст і позначки не зберігаються та зникають після перемикання завдання або виходу з етапу.'));
+ const host=el('details','brain-card');host.setAttribute('data-independent-practice','');host.append(el('summary','','Самостійна практика · '+entry.topic),el('p','mini muted','Добровільно · без XP · не впливає на зарахування. Дві незалежні задачі. Усі ситуації вигадані; не вводь приватних даних. Текст і позначки не зберігаються та зникають після перемикання завдання, виходу із заняття або повторного відкриття етапу.'));
  const tabs=el('div','options'),frame=el('div','exercise');host.append(tabs,frame);root.append(host);
  let mode=0;const modes=['Основний рівень','Поглиблений рівень'];const bs=modes.map((name,i)=>button(name,()=>{if(i!==mode){mode=i;draw()}}));tabs.append(...bs);
  function draw(){
