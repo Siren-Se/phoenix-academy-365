@@ -309,8 +309,8 @@ api.registerLesson('cosmos','birth','evidence',{
         "https://doi.org/10.3847/0004-637X/830/2/148"
       ],
       [
-        "Cooke · Precision cosmology with the lightest elements (2026)",
-        "https://doi.org/10.1007/s10509-026-04551-x"
+        "Pettini & Cooke · Precision cosmology with the lightest elements (2026)",
+        "https://www.repository.cam.ac.uk/items/b6083cac-4837-407a-87a9-97bfa6af307e"
       ]
     ],
     [
@@ -502,8 +502,8 @@ api.registerLesson('cosmos','birth','evidence',{
       "Графік реальних вимірювань і модельної кривої; оцінка температури Fixsen (2009)."
     ],
     [
-      "Cooke · Precision cosmology with the lightest elements (2026)",
-      "https://doi.org/10.1007/s10509-026-04551-x",
+      "Pettini & Cooke · Precision cosmology with the lightest elements (2026)",
+      "https://www.repository.cam.ac.uk/items/b6083cac-4837-407a-87a9-97bfa6af307e",
       "Сучасний огляд методу вимірювань дейтерію та космологічних обмежень."
     ]
   ],
