@@ -21,5 +21,7 @@ jobs:
           node-version: '22'
       - name: Run offline checks
         run: node tests/run.cjs
+      - name: Test isolated exam v2 preview
+        run: node tests/exam-v2-preview.cjs
       - name: Inventory public learning references (offline)
         run: node tests/source-inventory.cjs --summary
