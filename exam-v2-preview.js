@@ -161,5 +161,46 @@ function accountTransport({db,enabled=false,scope,refreshCanonical}={}){
  }
  return {status,start,submit,history,reconcile,isCurrent:current,dispose(){disposed=true}};
 }
-window.PhoenixExamV2Preview={render,renderKnowledge,knowledgeData,knowledgeProfile,validOpen,validReceipt,accountTransport};
+// Shared integration for the special Day 1 view and modular lesson engine.
+// Only explicit server-confirmed legacy status may expose legacy credit.
+// The caller owns navigation and must dispose on view/account changes.
+function routeLesson(root,{lesson,transport,legacy,onConfirmed}={}){
+ if(!isInt(lesson,1,14)||typeof legacy!=='function'||!transport||typeof transport.status!=='function'||typeof transport.isCurrent!=='function')return null;
+ let disposed=false,seq=0,view=null;
+ const current=()=>!disposed&&transport.isCurrent();
+ async function open(){
+  if(!current())return false;
+  const ticket=++seq;
+  if(view){view.dispose();view=null}
+  root.replaceChildren(e('p','notice','Перевіряємо доступний формат іспиту…'));
+  try{
+   const r=await transport.status(lesson);
+   if(!current()||ticket!==seq)return false;
+   if(r.mode==='legacy'){root.replaceChildren();legacy();return true}
+   if(r.mode==='v2'){
+    const host=e('div'),message=e('p','mini muted');message.setAttribute('aria-live','polite');root.replaceChildren(host,message);
+    view=render(host,{lesson,start:transport.start,submit:transport.submit,isCurrent:()=>current()&&ticket===seq,onReceipt:receipt=>{
+     if(!current()||ticket!==seq)return;
+     message.textContent='Результат підтверджено. Оновлюємо прогрес акаунта…';
+     Promise.resolve().then(()=>transport.reconcile(receipt)).then(ok=>{
+      if(!current()||ticket!==seq)return;
+      message.textContent=ok?'Прогрес акаунта оновлено.':'Результат підтверджено, але прогрес ще не оновлено. Перевір профіль після відновлення зв’язку.';
+      if(ok&&typeof onConfirmed==='function')onConfirmed(receipt);
+     }).catch(()=>{if(current()&&ticket===seq)message.textContent='Результат підтверджено, але не вдалося оновити профіль. Не надсилай нову спробу лише для синхронізації.'});
+    }});
+    return !!view;
+   }
+   if(r.mode==='paused'||r.mode==='unavailable'){
+    root.replaceChildren(e('p','notice',r.mode==='paused'?'Нові спроби тимчасово призупинено. Попередні результати залишаються чинними.':'Іспит поки недоступний.'),b('Перевірити доступність',open));
+    return true;
+   }
+   throw Error('Unknown exam mode');
+  }catch{
+   if(current()&&ticket===seq)root.replaceChildren(e('p','notice','Не вдалося підтвердити формат іспиту. Старий іспит не відкривається без підтвердження сервера.'),b('Повторити перевірку',open));
+   return false;
+  }
+ }
+ return {open,dispose(){disposed=true;seq++;if(view)view.dispose();view=null;root.replaceChildren()}};
+}
+window.PhoenixExamV2Preview={render,renderKnowledge,knowledgeData,knowledgeProfile,routeLesson,validOpen,validReceipt,accountTransport};
 })();
