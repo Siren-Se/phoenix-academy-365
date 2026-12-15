@@ -47,6 +47,10 @@ async function checkExamPreview(code){
  assert.equal((await bridge.history()).latest[0].attempt_id,open.attempt_id);
  assert.equal(calls[2].name,'academy_exam_v2_history');assert.equal(Object.keys(calls[2].args).length,0);
  assert.equal(await bridge.reconcile(receipt),true);assert.equal(refreshes,1);
+ scope={...scope,online:false};assert(bridge.isCurrent(),'Network loss is not account switch');
+ let offlineRejected=false;try{await bridge.history()}catch{offlineRejected=true}assert(offlineRejected);assert.equal(calls.length,3);
+ assert.equal(await bridge.reconcile(receipt),false);scope={...scope,online:true};assert(bridge.isCurrent());
+ assert(!api.validOpen({...open,key_map:{}},1));assert(!api.validOpen({...open,version:1},1));
  let rejected=false;try{await bridge.submit(open.attempt_id,{q1:'a'})}catch{rejected=true}assert(rejected);assert.equal(calls.length,3);
  snapshot.latest=[{...historical,key_map:{secret:true}}];rejected=false;try{await bridge.history()}catch{rejected=true}assert(rejected);snapshot.latest=[historical];
  let finish;hold=new Promise(r=>finish=r);const waiting=bridge.history();scope={...scope,uid:'owner-B',generation:5};finish({data:snapshot});rejected=false;try{await waiting}catch{rejected=true}assert(rejected);
