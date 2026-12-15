@@ -149,7 +149,7 @@ begin
 end $$;
 -- Read-only profile history. No user-id argument; never return private keys or frozen questions.
 create function academy_private.exam_v2_history() returns jsonb
-language plpgsql stable security definer set search_path='' as $
+language plpgsql stable security definer set search_path='' as $history$
 declare u uuid:=academy_private.require_learning_session(); result jsonb;
 begin
  with owned as (
@@ -169,9 +169,9 @@ begin
    'recent',coalesce((select jsonb_agg(safe_receipt order by submitted_at desc,id desc) from recent),'[]'::jsonb),
    'has_more',(select count(*)>50 from owned)) into result;
  return result;
-end $;
+end $history$;
 create function public.academy_exam_v2_history() returns jsonb
-language sql stable security invoker set search_path='' as $select academy_private.exam_v2_history()$;
+language sql stable security invoker set search_path='' as $wrapper$select academy_private.exam_v2_history()$wrapper$;
 revoke all on function academy_private.exam_v2_history(),public.academy_exam_v2_history() from public,anon,authenticated;
 grant execute on function academy_private.exam_v2_history(),public.academy_exam_v2_history() to authenticated;
 
