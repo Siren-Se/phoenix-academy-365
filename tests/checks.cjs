@@ -27,6 +27,27 @@ function runChecks(files,log=()=>{}){
  test('Published lessons match reviewed exam contract',()=>{same(published,Object.keys(keys).map(Number).sort((a,b)=>a-b),'Publication/contract mismatch. Verify the database key before changing the contract');for(const n of published){const quiz=n===1?new Function(extract('const qs=',';let qi=')+';return qs')().map(([question,options,correct,explanation])=>({question,options,correct,explanation})):lessons.get(n).quiz;assert(quiz.length===10,'Ten questions required: '+n);same(quiz.map(q=>q.correct),keys[n].answers,'Answer key drift '+n);same(quiz.map(q=>q.options.length),keys[n].options,'Option count drift '+n);assert(quiz.every(q=>q.question&&q.explanation&&q.options.every(x=>typeof x==='string'&&x.trim())&&q.correct>=0&&q.correct<q.options.length&&new Set(q.options).size===q.options.length),'Invalid question '+n);const m=standard.get(n);assert(m&&m.goals.length>=3&&m.glossary.length>=5&&m.reading.length>=1,'Missing educational standard '+n)}});
  test('University catalog and stable keys',()=>{const courses=w.PhoenixCourses.list();assert(courses.length>=1,'Missing courses');same(new Set(courses.map(c=>c.key)).size,courses.length,'Duplicate courses');for(const c of courses){assert(c.units.length&&/^https:\/\//.test(c.source),'Invalid course '+c.key);same(new Set(c.units.map(u=>u.key)).size,c.units.length,'Duplicate unit '+c.key);assert(c.units.every(u=>u.title&&/^https:\/\//.test(u.url)),'Invalid course unit URL')}});
  const find=(e,p)=>p(e)?e:e.children?.map(c=>find(c,p)).find(Boolean);
+ test('Adaptive review route: distinct days, failed attempts, unknown history and preserved completion',()=>{
+ const a=w.PhoenixReviewRoute;assert(a,'Missing review route');
+ const p=(lesson_id,last_score,best_score=last_score)=>({lesson_id,last_score,best_score,completed:best_score>=7});
+ const h=(lesson_id,score,day,id=lesson_id+'-'+day+'-'+score)=>({id,lesson_id,score,attempted_at:day+'T12:00:00Z'});
+ const opts={today:'2026-12-15',historyComplete:true};
+ const history=[h(1,9,'2026-12-01'),h(1,10,'2026-12-01'),h(1,9,'2026-12-02'),h(1,10,'2026-12-03'),h(1,10,'2026-12-05'),h(1,9,'2026-12-12')];
+ const row=a.plan([p(1,9,10)],history,opts)[0];same([row.due,row.interval,row.status],['2026-12-26',14,'later'],'Spaced interval');
+ const failed=a.plan([p(1,6,10)],history.concat(h(1,6,'2026-12-15')),opts)[0];same([failed.status,failed.completed,failed.bestScore],['repair',true,10],'Failure cannot revoke prior credit');
+ const moderate=a.plan([p(1,8,10)],history.concat(h(1,8,'2026-12-15')),opts)[0];same([moderate.due,moderate.interval],['2026-12-16',1],'Moderate score resets');
+ same(a.plan([p(2,9)],[],{...opts,historyComplete:false})[0].status,'unknown','No fabricated date');
+ same(a.plan([p(1,8,10)],history,opts)[0].status,'unknown','Mismatch to canonical last score');
+ same(a.plan([p(1,9)],history,{...opts,published:()=>false}),[],'Unpublished lessons excluded');
+ same(a.dateOf('2026-12-14T23:30:00Z'),'2026-12-15','Kyiv calendar day');
+ same(a.offset('2026-12-31',1),'2027-01-01','Year boundary');
+ const root=new Element('div');let opened=null;a.render(root,[failed,row],{open:(n,s)=>{opened=[n,s]},historyComplete:false});
+ assert(root.textContent.includes('Історію завантажено не повністю'),'Partial history disclosure');
+ find(root,x=>x.tag==='button'&&x.textContent==='Повторити конспект').onclick();same(opened,[1,6],'Review navigation');
+ find(root,x=>x.tag==='button'&&x.textContent==='Самостійна практика').onclick();same(opened,[1,5],'Practice navigation');
+ assert(!/localStorage|sessionStorage|fetch\s*\(/.test(files['review-route.js']),'Unexpected persistence or network');
+ });
+
  test('Independent practice: 14 days, two levels, private transient answers and four self-check criteria',()=>{
   const api=w.PhoenixIndependentPractice;assert(api,'Missing practice module');
   const root=new Element('root'),all=(e,p)=>[...(p(e)?[e]:[]),...e.children.flatMap(c=>all(c,p))];
