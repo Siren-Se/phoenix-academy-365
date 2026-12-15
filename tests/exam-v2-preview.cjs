@@ -86,6 +86,24 @@ async function checkExamPreview(code){
  assert.equal(await bridge.reconcile(receipt),false);assert.equal(refreshes,1);
  const count=calls.length;rejected=false;try{await bridge.start(1)}catch{rejected=true}assert(rejected);assert.equal(calls.length,count);
  assert(calls.every(x=>x.name.startsWith('academy_exam_v2_')));
+ // Route both lesson layouts through a single server-controlled entry point.
+ for(const day of [1,2,14]){
+  const routeRoot=new E('root');let mode='legacy',legacyCalls=0,active=true,confirmation=0,resolveStatus;
+  const attemptDay={...open,lesson_id:day};
+  const receiptDay={...receipt,lesson_id:day};
+  const transport={isCurrent:()=>active,status:async n=>{assert.equal(n,day);if(mode==='error')throw Error('offline');if(mode==='pending')return new Promise(r=>resolveStatus=r);return {mode,lesson_id:day,version:mode==='v2'?2:null}},start:async n=>{assert.equal(n,day);return attemptDay},submit:async()=>receiptDay,reconcile:async()=>true};
+  const route=api.routeLesson(routeRoot,{lesson:day,transport,legacy:()=>legacyCalls++,onConfirmed:()=>confirmation++});
+  assert.equal(await route.open(),true);assert.equal(legacyCalls,1);
+  mode='paused';await route.open();assert.equal(legacyCalls,1);assert(routeRoot.textContent.includes('призупинено'));
+  mode='error';assert.equal(await route.open(),false);assert.equal(legacyCalls,1);assert(btn(routeRoot,'Повторити перевірку'));
+  mode='v2';assert.equal(await route.open(),true);assert.equal(legacyCalls,1);
+  await btn(routeRoot,'Почати або продовжити').onclick();
+  for(let i=0;i<10;i++){btn(routeRoot,'Option 1').onclick();if(i<9)btn(routeRoot,'Наступне').onclick()}
+  btn(routeRoot,'Перевірити та надіслати').onclick();await btn(routeRoot,'Надіслати всі відповіді').onclick();await tick();
+  assert.equal(confirmation,1);assert(routeRoot.textContent.includes('Прогрес акаунта оновлено.'));
+  mode='pending';const waitingRoute=route.open();active=false;route.dispose();resolveStatus({mode:'legacy',lesson_id:day,version:null});
+  assert.equal(await waitingRoute,false);assert.equal(routeRoot.children.length,0);assert.equal(legacyCalls,1);
+ }
  console.log('PASS Exam v2 preview: validation, 10 choices, confirmation, idempotent retry, stale account guard, honest knowledge map');
 }
 if(require.main===module)checkExamPreview(fs.readFileSync(path.join(__dirname,'..','exam-v2-preview.js'),'utf8')).catch(e=>{console.error(e);process.exitCode=1});
