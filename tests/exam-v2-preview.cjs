@@ -30,6 +30,29 @@ async function checkExamPreview(code){
  api.renderKnowledge(root,[receipt]);assert(root.textContent.includes('Особистість'));assert(root.textContent.includes('День 14'));assert(root.textContent.includes('Немає підтверджених даних v2'));assert(!root.textContent.includes('опановано'));
  let resolve;current=true;api.render(root,{lesson:1,start:()=>new Promise(r=>resolve=r),submit:async()=>receipt,isCurrent:()=>current,onReceipt:()=>reported++});const pending=btn(root,'Почати або продовжити').onclick();current=false;root.replaceChildren();resolve(open);await pending;assert.equal(root.children.length,0);
  current=true;api.render(root,{lesson:1,start:async()=>({status:'unavailable'}),submit:async()=>receipt,isCurrent:()=>true});await btn(root,'Почати або продовжити').onclick();assert(root.textContent.includes('поки недоступний'));assert(!btn(root,'Option 1'));
+ // Account transport uses only explicit v2 RPCs and cannot apply old receipts.
+ let scope={uid:'owner-A',generation:4,loaded:true,online:true},calls=[],refreshes=0,hold=null;
+ const historical={...receipt,submitted_at:'2026-12-15T09:00:00Z'};
+ const snapshot={status:'ready',latest:[historical],recent:[historical],has_more:false};
+ const db={rpc:async(name,args)=>{calls.push({name,args});if(hold)return hold;return {data:name==='academy_exam_v2_start'?open:name==='academy_exam_v2_history'?snapshot:receipt,error:null}}};
+ const config={db,scope:()=>scope,refreshCanonical:async ctx=>{assert(ctx.isCurrent());assert.equal(ctx.uid,'owner-A');refreshes++}};
+ assert.equal(api.accountTransport(config),null);
+ assert.equal(api.accountTransport({...config,enabled:true,scope:()=>({...scope,online:false})}),null);
+ assert.equal(calls.length,0);
+ const bridge=api.accountTransport({...config,enabled:true});
+ assert.equal((await bridge.start(1)).attempt_id,open.attempt_id);
+ assert.equal(calls[0].name,'academy_exam_v2_start');assert.equal(calls[0].args.p_lesson,1);
+ await bridge.submit(open.attempt_id,payload);
+ assert.equal(calls[1].name,'academy_exam_v2_submit');assert.equal(calls[1].args.p_attempt,open.attempt_id);assert.equal(JSON.stringify(calls[1].args.p_answers),JSON.stringify(payload));
+ assert.equal((await bridge.history()).latest[0].attempt_id,open.attempt_id);
+ assert.equal(calls[2].name,'academy_exam_v2_history');assert.equal(Object.keys(calls[2].args).length,0);
+ assert.equal(await bridge.reconcile(receipt),true);assert.equal(refreshes,1);
+ let rejected=false;try{await bridge.submit(open.attempt_id,{q1:'a'})}catch{rejected=true}assert(rejected);assert.equal(calls.length,3);
+ snapshot.latest=[{...historical,key_map:{secret:true}}];rejected=false;try{await bridge.history()}catch{rejected=true}assert(rejected);snapshot.latest=[historical];
+ let finish;hold=new Promise(r=>finish=r);const waiting=bridge.history();scope={...scope,uid:'owner-B',generation:5};finish({data:snapshot});rejected=false;try{await waiting}catch{rejected=true}assert(rejected);
+ assert.equal(await bridge.reconcile(receipt),false);assert.equal(refreshes,1);
+ const count=calls.length;rejected=false;try{await bridge.start(1)}catch{rejected=true}assert(rejected);assert.equal(calls.length,count);
+ assert(calls.every(x=>x.name.startsWith('academy_exam_v2_')));
  console.log('PASS Exam v2 preview: validation, 10 choices, confirmation, idempotent retry, stale account guard, honest knowledge map');
 }
 if(require.main===module)checkExamPreview(fs.readFileSync(path.join(__dirname,'..','exam-v2-preview.js'),'utf8')).catch(e=>{console.error(e);process.exitCode=1});
