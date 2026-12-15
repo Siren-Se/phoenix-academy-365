@@ -27,6 +27,31 @@ function runChecks(files,log=()=>{}){
  test('Published lessons match reviewed exam contract',()=>{same(published,Object.keys(keys).map(Number).sort((a,b)=>a-b),'Publication/contract mismatch. Verify the database key before changing the contract');for(const n of published){const quiz=n===1?new Function(extract('const qs=',';let qi=')+';return qs')().map(([question,options,correct,explanation])=>({question,options,correct,explanation})):lessons.get(n).quiz;assert(quiz.length===10,'Ten questions required: '+n);same(quiz.map(q=>q.correct),keys[n].answers,'Answer key drift '+n);same(quiz.map(q=>q.options.length),keys[n].options,'Option count drift '+n);assert(quiz.every(q=>q.question&&q.explanation&&q.options.every(x=>typeof x==='string'&&x.trim())&&q.correct>=0&&q.correct<q.options.length&&new Set(q.options).size===q.options.length),'Invalid question '+n);const m=standard.get(n);assert(m&&m.goals.length>=3&&m.glossary.length>=5&&m.reading.length>=1,'Missing educational standard '+n)}});
  test('University catalog and stable keys',()=>{const courses=w.PhoenixCourses.list();assert(courses.length>=1,'Missing courses');same(new Set(courses.map(c=>c.key)).size,courses.length,'Duplicate courses');for(const c of courses){assert(c.units.length&&/^https:\/\//.test(c.source),'Invalid course '+c.key);same(new Set(c.units.map(u=>u.key)).size,c.units.length,'Duplicate unit '+c.key);assert(c.units.every(u=>u.title&&/^https:\/\//.test(u.url)),'Invalid course unit URL')}});
  const find=(e,p)=>p(e)?e:e.children?.map(c=>find(c,p)).find(Boolean);
+ test('Independent practice: 14 days, two levels, private transient answers and four self-check criteria',()=>{
+  const api=w.PhoenixIndependentPractice;assert(api,'Missing practice module');
+  const root=new Element('root'),all=(e,p)=>[...(p(e)?[e]:[]),...e.children.flatMap(c=>all(c,p))];
+  assert(!api.has(15)&&!api.render(root,15)&&!root.children.length,'Unpublished practice');
+  for(let n=1;n<=14;n++){
+   root.replaceChildren();assert(api.has(n)&&api.render(root,n),'Missing practice '+n);
+   const btn=t=>find(root,x=>x.tag==='button'&&x.textContent===t);
+   for(let i=0;i<2;i++){
+    if(i)btn('Поглиблений рівень').onclick();
+    let area=find(root,x=>x.tag==='textarea'),reveal=btn('Відкрити критерії та зразок');
+    assert(area&&reveal.disabled&&!find(root,x=>x.textContent==='Зразок розв’язання'),'Example before attempt '+n);
+    area.value='   ';area.oninput();assert(reveal.disabled,'Whitespace accepted');
+    area.value='Навчальна відповідь';area.oninput();assert(!reveal.disabled,'Cannot reveal');reveal.onclick();
+    assert(area.readOnly&&reveal.disabled&&find(root,x=>x.textContent==='Зразок розв’язання'),'Example not revealed');
+    const checks=all(root,x=>x.tag==='input'&&x.type==='checkbox');assert(checks.length===4,'Four criteria required');
+    checks.forEach(x=>{x.checked=true;x.onchange()});assert(find(root,x=>x.textContent==='За твоєю самооцінкою: 4 / 4 критеріїв.'),'Self-check status');
+    checks[0].checked=false;checks[0].onchange();assert(find(root,x=>x.textContent==='За твоєю самооцінкою: 3 / 4 критеріїв.'),'Uncheck status');
+    btn('Почати заново').onclick();area=find(root,x=>x.tag==='textarea');assert(!area.value&&!area.readOnly&&btn('Відкрити критерії та зразок').disabled&&!find(root,x=>x.textContent==='Зразок розв’язання'),'Reset leaked previous response');
+   }
+  }
+  assert(html.includes('id="mbtiIndependentPractice"')&&html.includes('PhoenixIndependentPractice?.render(practiceRoot,1)'),'Day 1 integration');
+  assert(files['lesson-engine.js'].includes('PhoenixIndependentPractice?.render(body,id)'),'Shared stage integration');
+  assert(!/localStorage|sessionStorage|fetch\s*\(|\.innerHTML\s*=/.test(files['independent-practice.js']),'Unexpected storage/network/HTML injection');
+ });
+
  for(const n of published.filter(n=>n>1)){
   test('Lesson '+n+': six stages, quiz, confirmed result and review',()=>{const root=new Element('root'),d={stage:1};let sent=null,pending=false;const ctx={state:()=>d,category:()=>'',title:()=>curriculum[n-1],favorite:()=>false,toggle(){},catalog(){},profile(){},account:()=>true,go:(id,stage)=>lessons.show(root,id,ctx,stage),draft(){},note(){},pending:()=>pending,exam:(id,score,answers)=>{sent={id,score,answers};pending=true;return true}};
   for(let st=1;st<=6;st++){ctx.go(n,st);assert(root.children.length>=2,'Empty stage '+st)}
