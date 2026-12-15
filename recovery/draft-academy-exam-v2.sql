@@ -38,10 +38,10 @@ create table academy_private.exam_v2_attempts (
  started_at timestamptz not null default now(), expires_at timestamptz not null,
  questions jsonb not null check(jsonb_typeof(questions)='array' and jsonb_array_length(questions)=10),
  key_map jsonb not null check(jsonb_typeof(key_map)='object'),
- submitted_at timestamptz, score smallint check(score between 0 and 10),
+ submitted_at timestamptz, score smallint check(score between 0 and 10), receipt jsonb,
  foreign key(lesson_id,version) references academy_private.exam_v2_versions(lesson_id,version),
  check(expires_at>started_at),
- check((submitted_at is null and score is null) or (submitted_at is not null and score is not null))
+ check((submitted_at is null and score is null and receipt is null) or (submitted_at is not null and score is not null and receipt is not null))
 );
 create index exam_v2_user_lesson_idx on academy_private.exam_v2_attempts(user_id,lesson_id,started_at desc);
 alter table academy_private.exam_v2_versions enable row level security;
@@ -90,13 +90,13 @@ end $$;
 
 create function academy_private.exam_v2_submit(p_attempt uuid,p_answers jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare u uuid:=academy_private.require_learning_session(); a academy_private.exam_v2_attempts%rowtype; q jsonb; k text; chosen text; earned smallint:=0; prog public.academy_progress%rowtype;
+declare u uuid:=academy_private.require_learning_session(); a academy_private.exam_v2_attempts%rowtype; q jsonb; k text; chosen text; earned smallint:=0; prog public.academy_progress%rowtype; missed jsonb:='[]'::jsonb; result jsonb;
 begin
  perform pg_advisory_xact_lock(hashtextextended(u::text,0));
  select * into a from academy_private.exam_v2_attempts where id=p_attempt and user_id=u for update;
  if not found then return jsonb_build_object('status','not_found'); end if;
  if a.submitted_at is not null then
-  return jsonb_build_object('status','graded','attempt_id',a.id,'lesson_id',a.lesson_id,'version',a.version,'score',a.score,'passed',a.score>=7);
+  return a.receipt;
  end if;
  if a.expires_at<=now() then return jsonb_build_object('status','expired'); end if;
  if p_answers is null or jsonb_typeof(p_answers)<>'object' then raise exception 'Invalid answers' using errcode='22023'; end if;
@@ -104,15 +104,16 @@ begin
  for q in select value from jsonb_array_elements(a.questions) loop
   k:=q->>'id'; chosen:=p_answers->>k;
   if jsonb_typeof(p_answers->k) is distinct from 'string' or chosen is null or not exists(select 1 from jsonb_array_elements(q->'options') o where o->>'id'=chosen) then raise exception 'Invalid answer option' using errcode='22023';end if;
-  if chosen=a.key_map->k->>'correct' then earned:=earned+1;end if;
+  if chosen=(a.key_map->k->>'correct') then earned:=earned+1;else missed:=missed||jsonb_build_array(a.key_map->k->>'topic');end if;
  end loop;
  -- Same canonical progress/attempt tables: one transaction, no reset of past results.
  insert into public.academy_attempts(id,user_id,lesson_id,score) values(a.id,u,a.lesson_id,earned);
  insert into public.academy_progress(user_id,lesson_id,stage,best_score,last_score) values(u,a.lesson_id,8,earned,earned)
  on conflict(user_id,lesson_id) do update set stage=8,best_score=greatest(academy_progress.best_score,excluded.best_score),last_score=excluded.last_score,updated_at=now();
- update academy_private.exam_v2_attempts set submitted_at=now(),score=earned where id=a.id;
  select * into prog from public.academy_progress where user_id=u and lesson_id=a.lesson_id;
- return jsonb_build_object('status','graded','attempt_id',a.id,'lesson_id',a.lesson_id,'version',a.version,'score',earned,'passed',earned>=7,'completed',prog.completed,'best_score',prog.best_score,'last_score',prog.last_score,'stage',prog.stage);
+ result:=jsonb_build_object('status','graded','attempt_id',a.id,'lesson_id',a.lesson_id,'version',a.version,'score',earned,'passed',earned>=7,'completed',prog.completed,'best_score',prog.best_score,'last_score',prog.last_score,'stage',prog.stage,'topics_to_review',missed);
+ update academy_private.exam_v2_attempts set submitted_at=now(),score=earned,receipt=result where id=a.id;
+ return result;
 end $$;
 
 create function public.academy_exam_v2_start(p_lesson smallint) returns jsonb language sql security invoker set search_path='' as $$select academy_private.exam_v2_start(p_lesson)$$;
