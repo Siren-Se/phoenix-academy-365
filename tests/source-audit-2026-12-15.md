@@ -30,3 +30,55 @@
 ## Стан
 
 Реліз 151 кандидатний: змінено тільки шість навчальних JS-файлів, версії їх кешування, маркер релізу та SW; без зміни оцінювання, змісту перекладів, БД чи користувацьких даних. Потрібні повторні регресійні, браузерні та мережеві тести; публікація окремим погодженням. Повний науковий, ліцензійний і редакторський аудит та 88 обмежених URL залишаються відкритими.
+
+
+## Другий прохід: 15.12.2026
+
+Повторний мережевий аудит [49515363391](https://github.com/Siren-Se/phoenix-academy-365/actions/runs/49515363391): 493 URL, 394 reachable, 91 access_limited, 1 destination_review, 5 network_unverified, 2 server_error. Не зафіксовано 404/410. Не ототожнювати автоматичну заборону з відсутністю матеріалу.
+
+### ДСНС
+
+Усі п'ять сторінок ідентифіковано за офіційними веб-результатами; оригінальні адреси залишено. Це підтвердження наявності опублікованих матеріалів, не незалежне тестування їх доставки на кожному пристрої. Повний методичний аудит рекомендацій не виконано.
+- https://bezpeka.dsns.gov.ua/contacts
+- https://bezpeka.dsns.gov.ua/materials/minna-bezpeka-pislya-obstrilu-shcho-potribno-znaty
+- https://bezpeka.dsns.gov.ua/materials/pravyla-povedinky-pid-chas-povitryanoyi-tryvohy
+- https://bezpeka.dsns.gov.ua/materials/shcho-robyty-yakshcho-vyyavyly-minu-abo-inshyy-vybukhonebezpechnyy-predmet
+- https://bezpeka.dsns.gov.ua/materials/yak-obraty-ukryttya-u-razi-povitryanoyi-tryvohy
+
+### The Met
+
+Відкрито 20 точних музейних карток і звірено назви, періоди й датування там, де їх наводить заняття; усі відповідають предметам у коді. Правила музею: https://www.metmuseum.org/hubs/open-access . Для 8 археологічних предметів, 2 ілюстрацій йоги та папірусу Науні перевірено позначку Public Domain на музейних картках. Це не підтверджує права на всі інші фото, точний ID кожного файлу зображення, фактичне завантаження або права на сторонні матеріали.
+
+День 5:
+- табличка обліку: https://www.metmuseum.org/art/collection/search/327385
+- індська печатка: https://www.metmuseum.org/art/collection/search/324062
+- циліндрична печатка: https://www.metmuseum.org/art/collection/search/326721
+- цун: https://www.metmuseum.org/art/collection/search/72376
+- бі: https://www.metmuseum.org/art/collection/search/49371
+- посудина гуань: https://www.metmuseum.org/art/collection/search/44722
+- палітра-риба: https://www.metmuseum.org/art/collection/search/571002
+- крем'яний ніж: https://www.metmuseum.org/art/collection/search/552170
+
+Йога 1.1:
+- табір йогів: https://www.metmuseum.org/art/collection/search/37880
+- Крішна з аскетом: https://www.metmuseum.org/art/collection/search/38022
+
+День 12:
+- Хатшепсут: https://www.metmuseum.org/art/collection/search/544849
+- остракон Сеті II: https://www.metmuseum.org/art/collection/search/545194
+- модель зерносховища: https://www.metmuseum.org/art/collection/search/545281
+- лист Хеканахта: https://www.metmuseum.org/art/collection/search/545445
+- папірус Науні: https://www.metmuseum.org/art/collection/search/548344
+- папірус Хенеттауї: https://www.metmuseum.org/art/collection/search/551785
+- папірус Імхотепа: https://www.metmuseum.org/art/collection/search/551786
+- амулет Ісіди, Гора та Нефтіди: https://www.metmuseum.org/art/collection/search/552764
+- суд Осіріса: https://www.metmuseum.org/art/collection/search/557657
+- остракон Меретсегер: https://www.metmuseum.org/art/collection/search/561347
+
+### Наукові посилання
+
+- AAP, Effective Discipline (2018): DOI 10.1542/peds.2018-3112, альтернативний бібліографічний запис https://pubmed.ncbi.nlm.nih.gov/30397164/; замінено структуроване посилання в лекції 4.
+- ManyBabies4: DOI 10.1111/desc.13581, https://pubmed.ncbi.nlm.nih.gov/39600132/; у картці дослідження лекції 5 використано той самий бібліографічний запис, що в основному коментарі.
+- Метааналіз Kluger та ін. підтверджено також на сторінці видавця https://link.springer.com/article/10.1007/s10869-023-09897-5 ; університетський запис збережено. Simons & Levin підтверджено за https://experts.illinois.edu/en/publications/failure-to-detect-changes-to-people-during-a-real-world-interacti/ ; збережено.
+
+Залишається перевірити інші адреси з обмеженнями, зокрема музейні статті, окремі зображення, DOI, мережеві помилки та ліцензії стороннього контенту. Не вважати всі 493 матеріали науково перевіреними. Зміни в лекціях 4 і 5 не змінюють навчальні завдання, бали чи переклад; версія кешу кандидатного релізу 151 збережена.
