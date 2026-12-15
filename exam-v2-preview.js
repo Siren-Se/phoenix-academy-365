@@ -13,10 +13,10 @@ const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function e(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
 function b(txt,fn){const n=e('button','',txt);n.type='button';n.onclick=fn;return n}
 function validOpen(r,id){
- return !!r&&r.status==='open'&&validText(r.attempt_id)&&r.lesson_id===id&&isInt(r.version,1,2147483647)&&Number.isFinite(Date.parse(r.expires_at))&&Array.isArray(r.questions)&&r.questions.length===MAX&&new Set(r.questions.map(q=>q?.id)).size===MAX&&r.questions.every(q=>q&&validText(q.id)&&validText(q.prompt)&&Object.keys(q).every(k=>k==='id'||k==='prompt'||k==='options')&&Array.isArray(q.options)&&q.options.length===4&&new Set(q.options.map(o=>o?.id)).size===4&&new Set(q.options.map(o=>o?.text)).size===4&&q.options.every(o=>o&&validText(o.id)&&validText(o.text)&&Object.keys(o).every(k=>k==='id'||k==='text')));
+ return !!r&&r.status==='open'&&Object.keys(r).every(k=>['status','attempt_id','lesson_id','version','expires_at','questions'].includes(k))&&validText(r.attempt_id)&&r.lesson_id===id&&isInt(r.version,2,2147483647)&&Number.isFinite(Date.parse(r.expires_at))&&Array.isArray(r.questions)&&r.questions.length===MAX&&new Set(r.questions.map(q=>q?.id)).size===MAX&&r.questions.every(q=>q&&validText(q.id)&&validText(q.prompt)&&Object.keys(q).every(k=>k==='id'||k==='prompt'||k==='options')&&Array.isArray(q.options)&&q.options.length===4&&new Set(q.options.map(o=>o?.id)).size===4&&new Set(q.options.map(o=>o?.text)).size===4&&q.options.every(o=>o&&validText(o.id)&&validText(o.text)&&Object.keys(o).every(k=>k==='id'||k==='text')));
 }
 function validReceipt(r,id,attempt){
- return !!r&&r.status==='graded'&&r.lesson_id===id&&validText(attempt)&&r.attempt_id===attempt&&isInt(r.version,1,2147483647)&&isInt(r.score,0,MAX)&&isInt(r.best_score,r.score,MAX)&&isInt(r.last_score,0,MAX)&&r.passed===(r.score>=PASS)&&r.completed===(r.best_score>=PASS)&&r.stage===8&&Array.isArray(r.topics_to_review)&&r.topics_to_review.every(validText);
+ return !!r&&r.status==='graded'&&r.lesson_id===id&&validText(attempt)&&r.attempt_id===attempt&&isInt(r.version,2,2147483647)&&isInt(r.score,0,MAX)&&isInt(r.best_score,r.score,MAX)&&isInt(r.last_score,0,MAX)&&r.passed===(r.score>=PASS)&&r.completed===(r.best_score>=PASS)&&r.stage===8&&Array.isArray(r.topics_to_review)&&r.topics_to_review.every(validText);
 }
 const messages={unavailable:'Новий формат поки недоступний для цього заняття.',retry_later:'Ліміт нових спроб досягнуто. Спробуй пізніше.',expired:'Термін цієї спроби минув. Можна запросити нову.',not_found:'Спробу не знайдено або вона більше недоступна.',error:'Не вдалося підтвердити відповідь сервера. Перевір з’єднання й повтори дію.'};
 function render(root,opts){
@@ -69,13 +69,13 @@ function renderKnowledge(root,receipts=[]){
 function accountTransport({db,enabled=false,scope,refreshCanonical}={}){
  if(!enabled||typeof db?.rpc!=='function'||typeof scope!=='function'||typeof refreshCanonical!=='function')return null;
  const captured=scope();
- const active=s=>s&&s.loaded===true&&s.online===true&&typeof s.uid==='string'&&s.uid.length>0&&Number.isInteger(s.generation);
- if(!active(captured))return null;
+ const active=s=>s&&s.loaded===true&&typeof s.uid==='string'&&s.uid.length>0&&Number.isInteger(s.generation);
+ if(!active(captured)||captured.online!==true)return null;
  const owner=captured.uid,gen=captured.generation;
  let disposed=false;
  const current=()=>{const s=scope();return !disposed&&active(s)&&s.uid===owner&&s.generation===gen};
  async function call(name,args){
-  if(!current())throw Error('Exam account changed or offline');
+  if(!current()||scope().online!==true)throw Error('Exam account changed or offline');
   const response=await db.rpc(name,args);
   if(!current())throw Error('Stale exam response');
   if(response?.error||!response?.data)throw Error('Exam RPC unavailable');
@@ -101,7 +101,7 @@ function accountTransport({db,enabled=false,scope,refreshCanonical}={}){
  // Receipts are historical, including idempotent responses. Never copy them
  // over current progress; reload canonical state with the same account guard.
  async function reconcile(receipt){
-  if(!current()||!receipt||!isInt(receipt.lesson_id,1,14)||!validReceipt(receipt,receipt.lesson_id,receipt.attempt_id))return false;
+  if(!current()||scope().online!==true||!receipt||!isInt(receipt.lesson_id,1,14)||!validReceipt(receipt,receipt.lesson_id,receipt.attempt_id))return false;
   await refreshCanonical({uid:owner,generation:gen,isCurrent:current});
   return current();
  }
