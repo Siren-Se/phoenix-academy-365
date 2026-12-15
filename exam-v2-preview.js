@@ -61,7 +61,51 @@ function renderKnowledge(root,receipts=[]){
  const by=new Map();
  for(const r of Array.isArray(receipts)?receipts:[]){if(!r||!isInt(r.lesson_id,1,14)||!validReceipt(r,r.lesson_id,r.attempt_id))continue;by.set(r.lesson_id,r)}
  root.replaceChildren(e('h3','','Карта знань · перші два тижні'),e('p','mini muted','Лише передані підтверджені результати v2; відсутність запису не означає, що урок не пройдено. Дані v1 та самооцінку показують окремо. Оцінка не є сертифікацією навички.'));
- for(const [name,d1,d2] of strands){const card=e('div','brain-card');card.append(e('h4','',name));for(const day of [d1,d2]){const r=by.get(day),line=e('div','');line.append(e('p','','День '+day+' · '+topics[day-1]),e('p','mini muted',r?'Остання передана спроба: '+r.score+'/10 · найкращий: '+r.best_score+'/10 · '+(r.completed?'зараховано':'не зараховано'):'Немає підтверджених даних v2 у цій карті'));if(r?.topics_to_review.length){const ul=e('ul');[...new Set(r.topics_to_review)].forEach(t=>ul.append(e('li','',t)));line.append(e('p','mini muted','Повторити за цією спробою:'),ul)}card.append(line)}root.append(card)}
+ for(const [name,d1,d2] of strands){const card=e('div','brain-card');card.append(e('h4','',name));for(const day of [d1,d2]){const r=by.get(day),line=e('div','');line.append(e('p','','День '+day+' · '+topics[day-1]),e('p','mini muted',r?'Остання передана спроба: '+r.score+'/10 · найкращий на момент спроби: '+r.best_score+'/10 · '+(r.completed?'було зараховано':'ще не було зараховано'):'Немає підтверджених даних v2 у цій карті'));if(r?.topics_to_review.length){const ul=e('ul');[...new Set(r.topics_to_review)].forEach(t=>ul.append(e('li','',t)));line.append(e('p','mini muted','Повторити за цією спробою:'),ul)}card.append(line)}root.append(card)}
 }
-window.PhoenixExamV2Preview={render,renderKnowledge,validOpen,validReceipt};
+// Staging adapter only. No automatic activation or fallback to legacy credit.
+// The host supplies an authenticated client, a generation-bound scope and a
+// canonical profile reload. The server remains the authority for ownership.
+function accountTransport({db,enabled=false,scope,refreshCanonical}={}){
+ if(!enabled||typeof db?.rpc!=='function'||typeof scope!=='function'||typeof refreshCanonical!=='function')return null;
+ const captured=scope();
+ const active=s=>s&&s.loaded===true&&s.online===true&&typeof s.uid==='string'&&s.uid.length>0&&Number.isInteger(s.generation);
+ if(!active(captured))return null;
+ const owner=captured.uid,gen=captured.generation;
+ let disposed=false;
+ const current=()=>{const s=scope();return !disposed&&active(s)&&s.uid===owner&&s.generation===gen};
+ async function call(name,args){
+  if(!current())throw Error('Exam account changed or offline');
+  const response=await db.rpc(name,args);
+  if(!current())throw Error('Stale exam response');
+  if(response?.error||!response?.data)throw Error('Exam RPC unavailable');
+  return response.data;
+ }
+ async function start(lesson){
+  if(!isInt(lesson,1,14))throw Error('Invalid lesson');
+  const r=await call('academy_exam_v2_start',{p_lesson:lesson});
+  if(!validOpen(r,lesson)&&!['unavailable','retry_later'].includes(r.status))throw Error('Invalid start response');
+  return r;
+ }
+ async function submit(attempt,answers){
+  if(!validText(attempt)||!answers||typeof answers!=='object'||Array.isArray(answers)||Object.keys(answers).length!==10||!Object.values(answers).every(validText))throw Error('Invalid answers');
+  return call('academy_exam_v2_submit',{p_attempt:attempt,p_answers:{...answers}});
+ }
+ async function history(){
+  const r=await call('academy_exam_v2_history',{});
+  const keys=['status','attempt_id','lesson_id','version','submitted_at','score','passed','completed','best_score','last_score','stage','topics_to_review'];
+  const valid=h=>h&&isInt(h.lesson_id,1,365)&&validReceipt(h,h.lesson_id,h.attempt_id)&&typeof h.submitted_at==='string'&&Number.isFinite(Date.parse(h.submitted_at))&&Object.keys(h).every(k=>keys.includes(k));
+  if(r.status!=='ready'||typeof r.has_more!=='boolean'||!Array.isArray(r.latest)||r.latest.length>365||!Array.isArray(r.recent)||r.recent.length>50||!r.latest.every(valid)||!r.recent.every(valid)||new Set(r.latest.map(h=>h.lesson_id)).size!==r.latest.length||new Set(r.recent.map(h=>h.attempt_id)).size!==r.recent.length)throw Error('Invalid history response');
+  return r;
+ }
+ // Receipts are historical, including idempotent responses. Never copy them
+ // over current progress; reload canonical state with the same account guard.
+ async function reconcile(receipt){
+  if(!current()||!receipt||!isInt(receipt.lesson_id,1,14)||!validReceipt(receipt,receipt.lesson_id,receipt.attempt_id))return false;
+  await refreshCanonical({uid:owner,generation:gen,isCurrent:current});
+  return current();
+ }
+ return {start,submit,history,reconcile,isCurrent:current,dispose(){disposed=true}};
+}
+window.PhoenixExamV2Preview={render,renderKnowledge,validOpen,validReceipt,accountTransport};
 })();
