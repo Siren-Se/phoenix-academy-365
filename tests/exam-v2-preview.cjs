@@ -34,6 +34,28 @@ async function checkExamPreview(code){
  let scope={uid:'owner-A',generation:4,loaded:true,online:true},calls=[],refreshes=0,hold=null;
  const historical={...receipt,submitted_at:'2026-12-15T09:00:00Z'};
  const snapshot={status:'ready',latest:[historical],recent:[historical],has_more:false};
+ const canonical=[{lesson_id:1,best_score:10,last_score:8,completed:true},{lesson_id:8,best_score:7,last_score:7,completed:true}];
+ const newer={...historical,attempt_id:'newer-receipt',score:4,last_score:4,topics_to_review:['Latest topic'],submitted_at:'2026-12-15T10:00:00Z'};
+ const mapped=api.knowledgeData([newer,historical],canonical)[0].days;
+ assert.equal(mapped[0].canonical.best,10);assert.equal(mapped[0].canonical.last,8);
+ assert.equal(mapped[0].receipt.attempt_id,'newer-receipt');assert.equal(mapped[1].receipt,null);
+ assert.equal(mapped[1].canonical.completed,true);
+ api.renderKnowledge(root,[newer,historical],canonical);
+ assert(root.textContent.includes('Поточний прогрес: зараховано · найкращий 10/10 · останній 8/10'));
+ assert(root.textContent.includes('Остання спроба v2: 4/10'));
+ assert(root.textContent.includes('Latest topic'));assert(!root.textContent.includes('Synthetic topic'));
+ assert.equal(api.knowledgeData([historical],[canonical[0],canonical[0]])[0].days[0].canonical,null);
+ assert.equal(api.knowledgeData([historical],[{...canonical[0],completed:false}])[0].days[0].canonical,null);
+ const profileRoot=new E('root');let profileCurrent=true,finishHistory,finishCanonical;
+ const profile=api.knowledgeProfile(profileRoot,{transport:{isCurrent:()=>profileCurrent,history:async()=>snapshot},readCanonical:async()=>canonical});
+ assert.equal(await profile.refresh(),true);assert(profileRoot.textContent.includes('Поточний прогрес'));
+ profile.dispose();assert.equal(profileRoot.children.length,0);assert.equal(await profile.refresh(),false);
+ const staleProfile=api.knowledgeProfile(profileRoot,{transport:{isCurrent:()=>profileCurrent,history:()=>new Promise(r=>finishHistory=r)},readCanonical:()=>new Promise(r=>finishCanonical=r)});
+ const profilePending=staleProfile.refresh();profileCurrent=false;staleProfile.dispose();finishHistory(snapshot);finishCanonical(canonical);
+ assert.equal(await profilePending,false);assert.equal(profileRoot.children.length,0);
+ const brokenProfile=api.knowledgeProfile(profileRoot,{transport:{isCurrent:()=>true,history:async()=>{throw Error('offline')}},readCanonical:async()=>canonical});
+ assert.equal(await brokenProfile.refresh(),false);assert(profileRoot.textContent.includes('Не вдалося підтвердити карту знань'));
+
  const db={rpc:async(name,args)=>{calls.push({name,args});if(hold)return hold;return {data:name==='academy_exam_v2_start'?open:name==='academy_exam_v2_history'?snapshot:receipt,error:null}}};
  const config={db,scope:()=>scope,refreshCanonical:async ctx=>{assert(ctx.isCurrent());assert.equal(ctx.uid,'owner-A');refreshes++}};
  assert.equal(api.accountTransport(config),null);
