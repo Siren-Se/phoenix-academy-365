@@ -56,7 +56,8 @@ async function checkExamPreview(code){
  const brokenProfile=api.knowledgeProfile(profileRoot,{transport:{isCurrent:()=>true,history:async()=>{throw Error('offline')}},readCanonical:async()=>canonical});
  assert.equal(await brokenProfile.refresh(),false);assert(profileRoot.textContent.includes('Не вдалося підтвердити карту знань'));
 
- const db={rpc:async(name,args)=>{calls.push({name,args});if(hold)return hold;return {data:name==='academy_exam_v2_start'?open:name==='academy_exam_v2_history'?snapshot:receipt,error:null}}};
+ let routing={mode:'legacy',lesson_id:1,version:null};
+ const db={rpc:async(name,args)=>{calls.push({name,args});if(hold)return hold;return {data:name==='academy_exam_v2_status'?routing:name==='academy_exam_v2_start'?open:name==='academy_exam_v2_history'?snapshot:receipt,error:null}}};
  const config={db,scope:()=>scope,refreshCanonical:async ctx=>{assert(ctx.isCurrent());assert.equal(ctx.uid,'owner-A');refreshes++}};
  assert.equal(api.accountTransport(config),null);
  assert.equal(api.accountTransport({...config,enabled:true,scope:()=>({...scope,online:false})}),null);
@@ -75,6 +76,12 @@ async function checkExamPreview(code){
  assert(!api.validOpen({...open,key_map:{}},1));assert(!api.validOpen({...open,version:1},1));
  let rejected=false;try{await bridge.submit(open.attempt_id,{q1:'a'})}catch{rejected=true}assert(rejected);assert.equal(calls.length,3);
  snapshot.latest=[{...historical,key_map:{secret:true}}];rejected=false;try{await bridge.history()}catch{rejected=true}assert(rejected);snapshot.latest=[historical];
+ assert.equal((await bridge.status(1)).mode,'legacy');
+ routing={mode:'v2',lesson_id:1,version:2};assert.equal((await bridge.status(1)).version,2);
+ routing={mode:'paused',lesson_id:1,version:null};assert.equal((await bridge.status(1)).mode,'paused');
+ routing={mode:'v2',lesson_id:1,version:null};rejected=false;try{await bridge.status(1)}catch{rejected=true}assert(rejected);
+ routing={mode:'legacy',lesson_id:1,version:null,key_map:{}};rejected=false;try{await bridge.status(1)}catch{rejected=true}assert(rejected);
+ routing={mode:'v2',lesson_id:2,version:2};rejected=false;try{await bridge.status(1)}catch{rejected=true}assert(rejected);
  let finish;hold=new Promise(r=>finish=r);const waiting=bridge.history();scope={...scope,uid:'owner-B',generation:5};finish({data:snapshot});rejected=false;try{await waiting}catch{rejected=true}assert(rejected);
  assert.equal(await bridge.reconcile(receipt),false);assert.equal(refreshes,1);
  const count=calls.length;rejected=false;try{await bridge.start(1)}catch{rejected=true}assert(rejected);assert.equal(calls.length,count);
