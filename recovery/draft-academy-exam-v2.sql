@@ -50,6 +50,60 @@ alter table academy_private.exam_v2_rollout enable row level security;
 alter table academy_private.exam_v2_attempts enable row level security;
 revoke all on academy_private.exam_v2_versions,academy_private.exam_v2_items,academy_private.exam_v2_rollout,academy_private.exam_v2_attempts from public,anon,authenticated;
 
+-- One readiness predicate for cutover validation, status and starting an exam.
+-- Private only: never expose bank contents or counts to the browser.
+create function academy_private.exam_v2_ready(p_lesson smallint,v integer) returns boolean
+language plpgsql stable security invoker set search_path='' as $ready$
+begin
+ if v is null then return false;end if;
+  if not exists(select 1 from academy_private.exam_keys where lesson_id=p_lesson) then return false; end if;
+  -- Fail closed unless exactly three reviewed alternatives exist for every slot.
+  if (select count(*) from academy_private.exam_v2_items where lesson_id=p_lesson and version=v and reviewed)<>30 then return false; end if;
+  if exists(select 1 from academy_private.exam_v2_items i where i.lesson_id=p_lesson and i.version=v and (
+   exists(select 1 from jsonb_array_elements(i.options) o where jsonb_typeof(o)<>'object' or jsonb_typeof(o->'id') is distinct from 'string' or jsonb_typeof(o->'text') is distinct from 'string' or btrim(o->>'id')='' or btrim(o->>'text')='' or length(o->>'id')>80 or length(o->>'text')>4000)
+   or (select count(distinct o->>'id') from jsonb_array_elements(i.options) o)<>4
+   or (select count(distinct o->>'text') from jsonb_array_elements(i.options) o)<>4)) then return false; end if;
+
+ return true;
+end $ready$;
+revoke all on function academy_private.exam_v2_ready(smallint,integer) from public,anon,authenticated;
+
+-- Reject a scheduled cutover to a missing or unreviewed bank. A NULL active
+-- version with a previous cutoff is an explicit pause, not a legacy reopening.
+create function academy_private.exam_v2_guard_rollout() returns trigger
+language plpgsql security invoker set search_path='' as $guard$
+begin
+ if new.active_version is not null and not academy_private.exam_v2_ready(new.lesson_id,new.active_version) then
+  raise exception 'Exam bank is not ready for cutover' using errcode='22023';
+ end if;
+ return new;
+end $guard$;
+revoke all on function academy_private.exam_v2_guard_rollout() from public,anon,authenticated;
+create trigger exam_v2_rollout_ready before insert or update on academy_private.exam_v2_rollout
+ for each row execute function academy_private.exam_v2_guard_rollout();
+
+-- Read-only routing decision for the current account. An existing unexpired
+-- attempt can resume during a pause; an unavailable active bank cannot reopen v1.
+create function academy_private.exam_v2_status(p_lesson smallint) returns jsonb
+language plpgsql stable security definer set search_path='' as $status$
+declare u uuid:=academy_private.require_learning_session(); v integer; cutoff timestamptz;
+begin
+ if p_lesson is null or p_lesson not between 1 and 365 then raise exception 'Invalid lesson' using errcode='22023';end if;
+ if not exists(select 1 from academy_private.exam_keys where lesson_id=p_lesson) then
+  return jsonb_build_object('mode','unavailable','lesson_id',p_lesson,'version',null);
+ end if;
+ select version into v from academy_private.exam_v2_attempts where user_id=u and lesson_id=p_lesson and submitted_at is null and expires_at>now() order by started_at desc,id desc limit 1;
+ if v is not null then return jsonb_build_object('mode','v2','lesson_id',p_lesson,'version',v);end if;
+ select active_version,legacy_cutoff into v,cutoff from academy_private.exam_v2_rollout where lesson_id=p_lesson;
+ if cutoff is null or cutoff>now() then return jsonb_build_object('mode','legacy','lesson_id',p_lesson,'version',null);end if;
+ if academy_private.exam_v2_ready(p_lesson,v) then return jsonb_build_object('mode','v2','lesson_id',p_lesson,'version',v);end if;
+ return jsonb_build_object('mode','paused','lesson_id',p_lesson,'version',null);
+end $status$;
+create function public.academy_exam_v2_status(p_lesson smallint) returns jsonb
+language sql stable security invoker set search_path='' as $status_wrapper$select academy_private.exam_v2_status(p_lesson)$status_wrapper$;
+revoke all on function academy_private.exam_v2_status(smallint),public.academy_exam_v2_status(smallint) from public,anon,authenticated;
+grant execute on function academy_private.exam_v2_status(smallint),public.academy_exam_v2_status(smallint) to authenticated;
+
 create function academy_private.exam_v2_start(p_lesson smallint) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare u uuid:=academy_private.require_learning_session(); v integer; a academy_private.exam_v2_attempts%rowtype; qs jsonb; keys jsonb;
@@ -61,13 +115,7 @@ begin
  if not found then
   select active_version into v from academy_private.exam_v2_rollout where lesson_id=p_lesson and legacy_cutoff<=now();
   if v is null then return jsonb_build_object('status','unavailable'); end if;
-  if not exists(select 1 from academy_private.exam_keys where lesson_id=p_lesson) then return jsonb_build_object('status','unavailable'); end if;
-  -- Fail closed unless exactly three reviewed alternatives exist for every slot.
-  if (select count(*) from academy_private.exam_v2_items where lesson_id=p_lesson and version=v and reviewed)<>30 then return jsonb_build_object('status','unavailable'); end if;
-  if exists(select 1 from academy_private.exam_v2_items i where i.lesson_id=p_lesson and i.version=v and (
-   exists(select 1 from jsonb_array_elements(i.options) o where jsonb_typeof(o)<>'object' or jsonb_typeof(o->'id') is distinct from 'string' or jsonb_typeof(o->'text') is distinct from 'string' or btrim(o->>'id')='' or btrim(o->>'text')='' or length(o->>'id')>80 or length(o->>'text')>4000)
-   or (select count(distinct o->>'id') from jsonb_array_elements(i.options) o)<>4
-   or (select count(distinct o->>'text') from jsonb_array_elements(i.options) o)<>4)) then return jsonb_build_object('status','unavailable'); end if;
+  if not academy_private.exam_v2_ready(p_lesson,v) then return jsonb_build_object('status','unavailable');end if;
   -- Proposed limit for pilot: at most five newly started attempts/lesson/24h.
   if (select count(*) from academy_private.exam_v2_attempts where user_id=u and lesson_id=p_lesson and started_at>now()-interval '24 hours')>=5 then return jsonb_build_object('status','retry_later'); end if;
   with picked as (
