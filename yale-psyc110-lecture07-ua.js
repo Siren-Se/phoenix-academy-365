@@ -2,7 +2,7 @@
 (function(){
 window.PhoenixAcademicReader.register('yale-psyc-110/lecture-7',{
   "title": "Усвідомлення теперішнього й минулого: мова (продовження), зір і пам’ять",
-  "version": "ua-v1.1",
+  "version": "ua-v2",
   "source": "https://oyc.yale.edu/psychology/psyc-110/lecture-7",
   "license": "https://creativecommons.org/licenses/by-nc-sa/3.0/",
   "attribution": "Пол Блум, Introduction to Psychology, Lecture 7: Conscious of the Present; Conscious of the Past: Language (cont.); Vision and Memory (Yale University, Open Yale Courses, весна 2007). Український переклад PHOENIX за наданою англомовною стенограмою. Умови Yale: https://oyc.yale.edu/terms. CC BY-NC-SA 3.0 для відповідних матеріалів Yale та похідного перекладу; права сторонніх творів можуть відрізнятися. Сторонні відео, слайди та зображення не відтворено. Опис демонстрацій зі стенограми збережено. Редакторські примітки відокремлено від слів лектора. PHOENIX не представляє Yale.",
