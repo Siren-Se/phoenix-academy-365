@@ -26,6 +26,15 @@ function runChecks(files,log=()=>{}){
  test('365 unique curriculum topics',()=>{same(curriculum.length,365,'Curriculum length');same(new Set(curriculum).size,365,'Duplicate titles');assert(curriculum.every(x=>typeof x==='string'&&x.trim()),'Empty title')});
  test('Published lessons match reviewed exam contract',()=>{same(published,Object.keys(keys).map(Number).sort((a,b)=>a-b),'Publication/contract mismatch. Verify the database key before changing the contract');for(const n of published){const quiz=n===1?new Function(extract('const qs=',';let qi=')+';return qs')().map(([question,options,correct,explanation])=>({question,options,correct,explanation})):lessons.get(n).quiz;assert(quiz.length===10,'Ten questions required: '+n);same(quiz.map(q=>q.correct),keys[n].answers,'Answer key drift '+n);same(quiz.map(q=>q.options.length),keys[n].options,'Option count drift '+n);assert(quiz.every(q=>q.question&&q.explanation&&q.options.every(x=>typeof x==='string'&&x.trim())&&q.correct>=0&&q.correct<q.options.length&&new Set(q.options).size===q.options.length),'Invalid question '+n);const m=standard.get(n);assert(m&&m.goals.length>=3&&m.glossary.length>=5&&m.reading.length>=1,'Missing educational standard '+n)}});
  test('Assessment quality: normalized distinct questions and options; formative scope',()=>{const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/[’ʼ‘]/g,"'").replace(/[\u2212\u2010\u2011]/g,'-').replace(/\s+/g,' ').trim();const all=new Set();for(const n of published){const quiz=n===1?new Function(extract('const qs=',';let qi=')+';return qs')().map(([question,options,correct,explanation])=>({question,options,correct,explanation})):lessons.get(n).quiz;for(const q of quiz){const label=normalize(q.question);assert(label.length>0&&!all.has(label),'Duplicate or empty question '+n);all.add(label);const opts=q.options.map(normalize);assert(opts.every(Boolean)&&new Set(opts).size===opts.length,'Duplicate or empty normalized option '+n);assert(normalize(q.explanation).length>0,'Empty feedback '+n)}const root=new Element('div');standard.header(root,n);assert(root.textContent.includes('Іспит перевіряє вибрані навчальні результати')&&root.textContent.includes('не є оцінкою особистості'),'Missing assessment scope '+n)}same(all.size,published.length*10,'Distinct exam questions');});
+ test('Polis progress: seven distinct districts, published-only credit, account lock and no mission route',()=>{
+  const p=w.PhoenixPolis;assert(p,'Missing Polis module');const only15=n=>n===15,all=()=>true;
+  const a=p.status(only15,all,false);same([a.ready,a.done],[1,1],'Published-only credit');same(a.items.map(x=>x.day),[15,16,17,18,19,20,21],'Days');
+  const locked=p.status(all,all,true);same([locked.ready,locked.done],[7,0],'Loading lock');
+  const root=new Element('div');p.render(root,a);assert(root.textContent.includes('Опубліковано 1/7')&&root.textContent.includes('Після семи зарахованих занять'),'Locked scaffold');
+  p.render(root,p.status(all,all,false));assert(root.textContent.includes('Операція ще готується'),'No mission even once 7 lessons passed');assert(!root.textContent.includes('Архітектор майбутнього'),'No unearned award');
+  assert(!/localStorage|sessionStorage|fetch\s*\(|\.rpc\s*\(/.test(files['week-polis.js']),'No city storage or API');
+  assert(html.includes("window.PhoenixPolis.render($('academyPolis')")&&html.includes("window.PhoenixPolis.render($('polisCalendar')"),'Both routes wired');
+ });
  test('University catalog and stable keys',()=>{const courses=w.PhoenixCourses.list();assert(courses.length>=1,'Missing courses');same(new Set(courses.map(c=>c.key)).size,courses.length,'Duplicate courses');for(const c of courses){assert(c.units.length&&/^https:\/\//.test(c.source),'Invalid course '+c.key);same(new Set(c.units.map(u=>u.key)).size,c.units.length,'Duplicate unit '+c.key);assert(c.units.every(u=>u.title&&/^https:\/\//.test(u.url)),'Invalid course unit URL')}});
  const find=(e,p)=>p(e)?e:e.children?.map(c=>find(c,p)).find(Boolean);
  test('Adaptive review route: distinct days, failed attempts, unknown history and preserved completion',()=>{
@@ -49,11 +58,11 @@ function runChecks(files,log=()=>{}){
  assert(!/localStorage|sessionStorage|fetch\s*\(/.test(files['review-route.js']),'Unexpected persistence or network');
  });
 
- test('Independent practice: 14 days, two levels, private transient answers and four self-check criteria',()=>{
+ test('Independent practice: 15 days, two levels, private transient answers and four self-check criteria',()=>{
   const api=w.PhoenixIndependentPractice;assert(api,'Missing practice module');
   const root=new Element('root'),all=(e,p)=>[...(p(e)?[e]:[]),...e.children.flatMap(c=>all(c,p))];
-  assert(!api.has(15)&&!api.render(root,15)&&!root.children.length,'Unpublished practice');
-  for(let n=1;n<=14;n++){
+  assert(!api.has(16)&&!api.render(root,16)&&!root.children.length,'Unpublished practice');
+  for(let n=1;n<=15;n++){
    root.replaceChildren();assert(api.has(n)&&api.render(root,n),'Missing practice '+n);
    const btn=t=>find(root,x=>x.tag==='button'&&x.textContent===t);
    for(let i=0;i<2;i++){

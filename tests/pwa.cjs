@@ -17,6 +17,7 @@ async function checkWorker(files,URLImpl=URL,ResponseImpl=Response,log=console.l
  assert(html.includes('window.PhoenixOfflineSnapshot=true'),'Missing offline guest marker');
  assert(html.includes('pwa.js?v='+version+'&phoenix-offline='+version),'Snapshot asset not pinned');
  const js=await intercept(scope+'pwa.js?v='+version+'&phoenix-offline='+version,'cors');assert(js&&await js.text()===files['pwa.js'],'Snapshot asset mismatch');
+ for(const path of ['lesson-015.js','week-polis.js']){const tag=files['index.html'].match(new RegExp('src="('+path.replace('.','\\.')+'\\?v=[0-9.]+)"'));assert(tag,'Missing candidate asset '+path);const asset=await intercept(scope+tag[1]+'&phoenix-offline='+version,'cors');assert(asset&&await asset.text()===files[path],'Offline candidate asset mismatch '+path)}
  for(const url of [scope+'?code=private',scope+'?error=denied',scope+'?token=private',scope+'recovery/schema-replay.sql','https://example.test/other/','https://api.example.test/rest/v1/academy_notes'])assert((await intercept(url))===null,'Intercepted private/unknown URL '+url);
  assert((await intercept(scope,'navigate','POST'))===null,'Intercepted POST');
  assert((await intercept(scope+'index.html?phoenix-offline='+version,'cors'))===null,'Intercepted non-script');

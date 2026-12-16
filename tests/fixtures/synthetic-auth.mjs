@@ -15,7 +15,7 @@ case 'academy_crossroads_submit':{
  const st=p.p_strategy,first=[[20,5],[3,5],[2,3],[2,4],[3,5],[5,4]].reduce((a,c,i)=>a+c[st[i]],0),planned=[0,20,45][st[6]],paid=100-first-planned>=10?planned:0;if(60-first<10)return bad();
  const r={version:1,completed:true,strategy:st,first_cost:first,planned_second:planned,second_with_transfer:paid,reserve_today:60-first,reserve_with_transfer:100-first-paid,reserve_without_transfer:60-first,completed_at:'2026-12-11T08:00:00Z'};rs.push({user_id:owner,...r});setRows('crossroads',rs);return ok(r)}
 case 'academy_submit_exam':{
- const lesson=p.p_lesson,key={9:[2,0,3,1,2,3,0,1,3,0],10:[1,2,1,0,3,2,1,3,0,2],11:[1,2,0,3,1,2,0,3,1,2],12:[1,2,0,3,1,2,0,3,1,2],13:[2,0,3,1,0,3,2,1,3,0],14:[1,3,0,2,1,3,0,2,3,1]}[lesson];
+ const lesson=p.p_lesson,key={9:[2,0,3,1,2,3,0,1,3,0],10:[1,2,1,0,3,2,1,3,0,2],11:[1,2,0,3,1,2,0,3,1,2],12:[1,2,0,3,1,2,0,3,1,2],13:[2,0,3,1,0,3,2,1,3,0],14:[1,3,0,2,1,3,0,2,3,1],15:[1,2,0,3,1,2,3,0,2,1]}[lesson];
  if(!owner||!key||!Array.isArray(p.p_answers)||p.p_answers.length!==10||p.p_answers.some(x=>!Number.isInteger(x)||x<0||x>3)||typeof p.p_attempt!=='string')return bad();
  const score=p.p_answers.reduce((n,x,i)=>n+Number(x===key[i]),0),attempts=rows('academy_attempts'),prior=attempts.find(x=>x.id===p.p_attempt),rs=rows('academy_progress');
  let row=rs.find(x=>x.user_id===owner&&x.lesson_id===lesson);

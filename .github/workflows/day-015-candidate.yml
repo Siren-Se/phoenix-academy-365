@@ -2,7 +2,7 @@ name: PHOENIX day 015 candidate checks
 on:
   push:
     branches: [week-03-polis-day-015]
-    paths: ['lesson-015.js', 'tests/day-015.cjs', 'tests/day-015-candidate.cjs', '.github/workflows/day-015-candidate.yml']
+    paths: ['index.html', 'lesson-015.js', 'week-polis.js', 'independent-practice.js', 'sw.js', 'tests/**', 'recovery/**', '.github/workflows/day-015-candidate.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,3 +33,48 @@ jobs:
         env:
           PHOENIX_BROWSER: webkit
         run: node tests/day-015-candidate.cjs
+      - name: Full Academy page integration in Chromium and WebKit
+        run: node tests/day-015-integration.cjs
+  database:
+    name: Synthetic day 015 database rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: academy_rehearsal
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d academy_rehearsal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Rehearse with PostgreSQL and synthetic users only
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: synthetic-ci-only
+          PGDATABASE: academy_rehearsal
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-auth-stub.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/schema-replay.sql
+          for day in 138-day-008 140-day-009 141-day-010 142-day-011 143-day-012 144-day-013 146-day-014; do
+            psql -X -v ON_ERROR_STOP=1 -f "recovery/release-$day.sql"
+          done
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-release-146.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-153-day-015.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-153-day-015.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-release-153.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/rollback-release-153-day-015.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-release-146.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/draft-release-153-day-015.sql
+          psql -X -v ON_ERROR_STOP=1 -f recovery/ci-verify-release-153.sql
