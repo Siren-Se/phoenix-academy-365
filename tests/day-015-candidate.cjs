@@ -1,26 +1,30 @@
 /* Isolated candidate verification. No production requests, sessions, or user data.
  * Run: node tests/day-015-candidate.cjs (Playwright Chromium installed).
+ * PHOENIX_BROWSER=webkit selects WebKit. Uses production CSS with isolated state.
  * Set PHOENIX_CHROMIUM_EXECUTABLE to a trusted local executable if needed. */
 'use strict';
-const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=require('playwright');
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),{chromium,webkit}=require('playwright');
 const root=path.resolve(__dirname,'..');
 (async()=>{
- const browser=await chromium.launch(process.env.PHOENIX_CHROMIUM_EXECUTABLE?{executablePath:process.env.PHOENIX_CHROMIUM_EXECUTABLE}:{});
+ const engine=process.env.PHOENIX_BROWSER==='webkit'?webkit:chromium;
+ const browser=await engine.launch(engine===chromium&&process.env.PHOENIX_CHROMIUM_EXECUTABLE?{executablePath:process.env.PHOENIX_CHROMIUM_EXECUTABLE}:{});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>route.abort());
-  await page.setContent('<!doctype html><html lang="uk"><meta charset="utf-8"><style>*,*::before,*::after{box-sizing:border-box}body{font:16px system-ui;padding:12px;margin:0;overflow-wrap:anywhere}.row,.options,.lesson-nav{display:flex;flex-wrap:wrap;gap:8px}button{max-width:100%;white-space:normal;font:inherit;padding:8px}svg{max-width:100%;height:auto}.brain-card,.panel{margin:8px 0;padding:8px;border:1px solid #aaa}textarea{max-width:100%;width:100%}.meter{height:8px}.meter span{display:block;height:8px}</style><main id="r"></main></html>');
+  const production=fs.readFileSync(path.join(root,'index.html'),'utf8'),styles=production.match(/<style(?:\s[^>]*)?>[\s\S]*?<\/style>/g);
+  assert(styles?.length,'Missing production styles');
+  await page.setContent('<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+styles.join('\n')+'</head><body><main><section id="moduleLesson"><div id="moduleRoot"></div></section></main></body></html>');
   for(const file of ['lesson-standard.js','lesson-engine.js','lesson-015.js'])await page.addScriptTag({path:path.join(root,file)});
   await page.evaluate(()=>{
-   const state={stage:1,best:0,done:false};const r=document.getElementById('r');
+   const state={stage:1,best:0,done:false};const r=document.getElementById('moduleRoot');
    window.__day15={state,go:null};
    const ctx={state:()=>state,category:()=> 'Психологія',title:()=> 'Темперамент',favorite:()=>false,toggle(){},catalog(){},go(id,n){state.stage=n;window.PhoenixLessons.show(r,id,ctx,n)},draft(){},account:()=>false,note(){},pending:()=>false,exam(id,score,answers){state.lastScore=score;state.best=Math.max(state.best,score);state.done=state.best>=7;window.PhoenixLessonStandard.remember(id,answers,score);return true},profile(){}};
    window.__day15.go=n=>ctx.go(15,n);ctx.go(15,1);
   });
   const meta=await page.evaluate(()=>{const m=PhoenixLessons.get(15),s=PhoenixLessonStandard.get(15);return {stages:m.stages.length,quiz:m.quiz.map(q=>({correct:q.correct,options:q.options,explanation:q.explanation})),goals:s.goals.length,glossary:s.glossary.length,sources:s.reading.map(x=>x[1])}});
-  assert.equal(meta.stages,6);assert.equal(meta.quiz.length,10);assert.equal(meta.goals,6);assert.equal(meta.glossary,18);assert.equal(meta.sources.length,12);
-  assert.equal(new Set(meta.sources).size,12);assert(meta.sources.every(s=>s.startsWith('https://')));
+  assert.equal(meta.stages,6);assert.equal(meta.quiz.length,10);assert.equal(meta.goals,6);assert.equal(meta.glossary,18);assert.equal(meta.sources.length,13);
+  assert.equal(new Set(meta.sources).size,13);assert(meta.sources.every(s=>s.startsWith('https://')));
   assert(meta.quiz.every(q=>q.options.length===4&&new Set(q.options).size===4&&q.correct>=0&&q.correct<4&&q.explanation));
   const key=meta.quiz.map(q=>q.correct);assert.deepEqual(key,[1,2,0,3,1,2,3,0,2,1]);
   const go=n=>page.evaluate(n=>window.__day15.go(n),n);
@@ -32,7 +36,7 @@ const root=path.resolve(__dirname,'..');
   for(const name of ['Активність','Регулярність','Реакція на новизну','Адаптивність','Поріг','Інтенсивність','Переважний настрій','Відволікання','Стійкість уваги']){await b(name).click();assert.equal(await b(name).getAttribute('aria-pressed'),'true')}
   for(const name of ['Негативна афективність','Екстраверсійність / surgency','Довільний контроль','Орієнтувальна чутливість']){await b(name).click();assert.equal(await b(name).getAttribute('aria-pressed'),'true')}
   await go(4);
-  const readCurves=async()=>{const label=await page.locator('svg[role="img"]').getAttribute('aria-label');return label.split('; ').map((part,i)=>part.split(i===0?'A: ':i===1?'B: ':'C: ')[1].split(', ').map(Number))};
+  const readCurves=async()=>{const label=await page.locator('svg[role="img"]').getAttribute('aria-label');return label.split('; ').map((part,i)=>part.split(i===0?'А: ':i===1?'Б: ':'В: ')[1].split(', ').map(Number))};
   const first=a=>a.findIndex(v=>v>0),last=a=>a.reduce((j,v,k)=>v>0?k:j,-1),peak=a=>Math.max(...a);
   for(const stimulus of [1,3,6,8]){
    await b('Стимул: '+stimulus).click();
@@ -45,6 +49,9 @@ const root=path.resolve(__dirname,'..');
   }
   // Deep inquiry and all regulatory tabs are available.
   for(const name of ['Перемикання уваги','Гальмування','Активація']){await b(name).click();assert.equal(await b(name).getAttribute('aria-pressed'),'true')}
+  assert(!(await b('Наступний прогноз').isEnabled()));await b('А і Б').click();await contains('Прогноз збігся. А і Б мають поріг 2, а В — 5.');await b('Наступний прогноз').click();await b('А і В').click();await b('Наступний прогноз').click();await b('Скорочує спад, не змінюючи пік і початок').click();await b('Підсумок прогнозів').click();await contains('Збіглися перші прогнози: 2/3. Це навчальна вправа, не іспит і не тест особистості.');
+  await b('Зробити нові прогнози').click();assert(!(await b('Наступний прогноз').isEnabled()));
+  await contains('Відкрито джерел: 1/3');await b('Самозвіт Іви').click();await b('Повторний візит').click();await contains('Відкрито джерел: 3/3');await b('Шум міг вплинути на поведінку; потрібні зіставні умови та зворотний зв’язок').click();
   await page.getByText('Додатково · Дослідницькі межі',{exact:true}).click();
   assert(await page.getByText('Що потрібно врахувати, коли частина учасників вибула?',{exact:true}).isVisible());
   await go(5);
@@ -58,7 +65,10 @@ const root=path.resolve(__dirname,'..');
   // Visit every budget-respecting subset of the five non-exclusive options.
   const costs=[2,1,2,1,2],names=['Тихий маршрут · 2','Попередня карта · 1','Активна майстерня · 2','Пункт перепочинку · 1','Гнучкі формати · 2'];
   const features=['quiet','predict','active','rest','flex'],needs=[['quiet','rest'],['active','flex'],['predict','flex'],['rest','flex']],residents=['Іва','Марк','Міра','Лев'];let cases=0;
-  for(let mask=0;mask<32;mask++){const ids=costs.map((_,i)=>i).filter(i=>mask&(1<<i));const cost=ids.reduce((n,i)=>n+costs[i],0);if(cost>5)continue;await b('Очистити план').click();for(const i of ids)await b(names[i]).click();await contains('Використано: '+cost+'/5 · залишок: '+(5-cost));for(let j=0;j<4;j++){const n=needs[j].filter(f=>ids.some(i=>features[i]===f)).length;await contains(residents[j]+': доступні '+n+' із 2 зазначених варіантів.')}cases++}
+  const conditions=['Звичайний день','Тихий маршрут недоступний','Пункт перепочинку недоступний','Гнучкі формати недоступні'],blocked=[null,'quiet','rest','flex'];let conditionCases=0;
+  for(let mask=0;mask<32;mask++){const ids=costs.map((_,i)=>i).filter(i=>mask&(1<<i));const cost=ids.reduce((n,i)=>n+costs[i],0);if(cost>5)continue;await b('Очистити план').click();for(const i of ids)await b(names[i]).click();await contains('Використано: '+cost+'/5 · залишок: '+(5-cost));for(let k=0;k<4;k++){await b(conditions[k]).click();const available=needs.map(ns=>ns.filter(f=>f!==blocked[k]&&ids.some(i=>features[i]===f)).length),base=needs.map(ns=>ns.filter(f=>ids.some(i=>features[i]===f)).length);for(let j=0;j<4;j++)await contains(residents[j]+': доступні '+available[j]+' із 2 зазначених варіантів.');await contains('Мають хоча б один заявлений маршрут: '+available.filter(n=>n>0).length+'/4'+(k?' · у звичайний день: '+base.filter(n=>n>0).length+'/4':''));conditionCases++}cases++}
+  await page.getByText('Самостійна задача · Без варіантів відповіді',{exact:true}).click();
+  const response=page.getByRole('textbox',{name:'Самостійна відповідь: схема реакції'});assert(!(await b('Відкрити зразок розв’язання').isEnabled()));await response.fill('2, 5, 3, 5');await b('Відкрити зразок розв’язання').click();assert(await response.evaluate(e=>e.readOnly));await b('Очистити відповідь').click();assert.equal(await response.inputValue(),'');assert(!(await b('Відкрити зразок розв’язання').isEnabled()));
   await go(6);assert(await page.getByText('Словник термінів · 18',{exact:true}).isVisible());assert(await page.getByText('Додаткове читання',{exact:true}).isVisible());
   // Test authentic shared engine grading with a local synthetic state only.
   async function exam(correctCount){
@@ -70,6 +80,6 @@ const root=path.resolve(__dirname,'..');
   await b('Повторити іспит').click();result=await exam(10);assert.equal(result.lastScore,10);assert.equal(result.best,10);
   await b('Повторити іспит').click();result=await exam(0);assert.equal(result.lastScore,0);assert.equal(result.best,10);assert(result.done);
   assert.equal(errors.length,0,errors.join('\n'));
-  console.log('PASS: eight lesson stages; 17 atlas selections; 8 curve configurations; '+cases+' valid spatial designs; four shared-engine exam attempts (6/7/10/0); zero page errors; narrow viewport.');
+  console.log(engine.name()+' PASS: eight lesson stages; 17 atlas selections; 8 curve configurations; '+cases+' valid spatial designs, '+conditionCases+' condition cases; forecast, source comparison, independent response; four shared-engine exam attempts (6/7/10/0); zero page errors; narrow viewport.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

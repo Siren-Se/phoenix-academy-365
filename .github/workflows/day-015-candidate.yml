@@ -1,0 +1,35 @@
+name: PHOENIX day 015 candidate checks
+on:
+  push:
+    branches: [week-03-polis-day-015]
+    paths: ['lesson-015.js', 'tests/day-015.cjs', 'tests/day-015-candidate.cjs', '.github/workflows/day-015-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    name: Isolated day 015 editorial candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # same pinned action as current Academy CI
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # same pinned action as current Academy CI
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Run published-lesson regressions
+        run: node tests/run.cjs
+      - name: Test day 015 in isolated DOM
+        run: node tests/day-015.cjs
+      - name: Install pinned Playwright
+        run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - name: Install browser engines
+        run: npx playwright install --with-deps chromium webkit
+      - name: Candidate Chromium narrow viewport (production CSS, synthetic state)
+        run: node tests/day-015-candidate.cjs
+      - name: Candidate WebKit narrow viewport (production CSS, synthetic state)
+        env:
+          PHOENIX_BROWSER: webkit
+        run: node tests/day-015-candidate.cjs
